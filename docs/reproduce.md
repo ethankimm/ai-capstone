@@ -117,11 +117,25 @@ Run from the repository root; `P=../codi/.venv/bin/python`. Each analysis writes
 | none | Rule-gated CODI decoder control (Section 5.4) | `$P scripts/analysis/gated_decoder.py scripts/analysis mps <dir>`, then `gated_decoder_tables.py <dir>/gated_decoder.json` | record 20261107-211610 |
 | none | Gradient share through the latents (Section 6) | `$P scripts/analysis/b1_grad.py scripts/analysis` | record 20261105-074801 |
 | none | Released GSM8K route split (Appendix D) | `$P scripts/analysis/sim_gsm8k.py . route <codi\|sim> mps <dir>` | records 20261108-232437/8 |
+| none | Rule-type swap, Coconut stack (Appendix B.1, Tables 5-6) | `python scripts/analysis/rule_swap.py --out artifacts/rule_swap/simcoconut` (SIM-Coconut); add `--ckpt <rulechain-checkpoints>/gpt2_depth2_coconut_c1m6/checkpoint_10 --out artifacts/rule_swap/coconut` for plain Coconut. Builds the 11,950 swap pairs every model answers | `rule_swap/simcoconut/`, `rule_swap/coconut/` |
+| none | Rule-type swap, CODI models | after the row above has written `artifacts/rule_swap/simcoconut/pairs.json`: `uv run python scripts/analysis/rule_swap_inputs.py artifacts/rule_swap/simcoconut/pairs.json <inputs>`, then per model `bash scripts/analysis/rule_swap_codi.sh <run folder of the checkpoint archive> <inputs> artifacts/rule_swap/simcoconut/pairs.json artifacts/rule_swap/<model>`, then `uv run python scripts/analysis/rule_swap_aggregate.py` | `rule_swap/<model>/`, `rule_swap/aggregate.{json,md}` |
+| none | Placebo control, SIM-Coconut (Section 5.1, Appendix E, Table 9) | `python scripts/analysis/placebo_donor.py --out <dir> [--multi]` | `placebo/simcoconut[_multi]/` |
+| none | Placebo control, CODI models | `$P scripts/analysis/placebo_donor_codi.py --key <gated\|sim\|startlast\|relay> --ckpt <checkpoint> --data <workspace>/synthetic_data_v2_l1to7w[_startlast] --out <dir> --device <cuda\|mps> [--multi]` | `placebo/<model>[_multi]/` |
 
 The hop count needs one minimal pair per row: RuleChain pairs are drawn inside `hops.py` (80 per length and edit
 position, seed fixed); GSM8K pairs are the 1,471 twin candidates in `artifacts/t22/gsm8k_twin_candidates.json` (built with
 `latentreasoning.data.minimal_pairs.generate_minimal_pair` in record 20260927-004340, on the archive branch) plus the 1,305
-long twins of t27a, 2,776 in all. Rerunning the offline scorers (`gsm8k_depth.py`, `gsm8k_steps_per_pass.py`, `cot_route_score.py`) on this
+long twins of t27a, 2,776 in all.
+
+**Validity tests.** The rule-type swap and the placebo control have no t-number; their record notes give the dates, hardware
+and results, and `preregistration.md` ("Validity tests") the placebo pass rule. `rule_swap.py` and `placebo_donor.py` run the
+Coconut-stack models and use the environment of `scripts/eval_synthetic_coconut.py` (`--smoke` runs a few items first); their
+defaults are the SIM-Coconut checkpoint and `<workspace>/synthetic_data_v2/depth2_k8/test.json`. Checkpoint paths for the
+CODI models must not contain spaces, because `harness.load` passes them through an argument string. Rerunning
+`rule_swap_score.py` on the predictions and `rule_swap_aggregate.py` on the summaries reproduced the stored files byte
+for byte. The per-pair outputs (`pairs.json`, `preds.json`; about 46 MB) are not in git: the commands above write them,
+and `rule_swap_aggregate.py` needs only the committed summaries. The CODI placebo runs used a CUDA GPU, and on MPS a smoke
+run gives the same answers with number-token logits within 1e-4. Rerunning the offline scorers (`gsm8k_depth.py`, `gsm8k_steps_per_pass.py`, `cot_route_score.py`) on this
 branch reproduces the stored outputs exactly; `prefix_sub_score.py` and `epoch_hops_score.py` reproduce every point
 estimate, with bootstrap intervals that move slightly because the inputs for models the paper does not use are on the
 archive branch.

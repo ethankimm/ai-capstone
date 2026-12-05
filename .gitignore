@@ -30,6 +30,11 @@ results/*/*
 !results/*/candidates.jsonl
 !results/*/nonresponsive.jsonl
 
+# Per-pair outputs of the validity tests (about 46 MB); the scripts in scripts/analysis write them
+artifacts/placebo/*/pairs.json
+artifacts/rule_swap/*/pairs.json
+artifacts/rule_swap/*/preds.json
+
 # Model artifacts anywhere else
 checkpoints/
 *.ckpt
