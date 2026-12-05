@@ -1,6 +1,6 @@
-"""t55 scoring (pre-registered in prereg/t_predictions.md, t55). Offline: ../codi_audit_artifacts/t55/*.json and t31/startlast.json.
+"""t55 scoring (pre-registered in docs/preregistration.md, t55). Offline: artifacts/t55/*.json and t31/startlast.json.
 
-  python3 scripts/necessity/epoch_hops_score.py <out json>
+  python3 scripts/analysis/epoch_hops_score.py <out json>
 
 Pairs answered right on both sides. A = mean hops at s = 3-4 pooled; B = across-pair OLS slope of hops on s over s = 1-5.
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-A = Path('/Users/henninglindig/Documents/Penn/CIS5980/codi_audit_artifacts'); rng = np.random.default_rng(55)
+A = Path(__file__).resolve().parents[2] / 'artifacts'; rng = np.random.default_rng(55)
 
 
 def load(f):

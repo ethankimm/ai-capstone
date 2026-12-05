@@ -1,9 +1,9 @@
-"""Shared run-record schema (the machine-readable half of the run-logging convention --
-see `.claude/skills/record-run/SKILL.md` for the procedure).
+"""Shared run-record schema (the machine-readable half of a run record; results/README.md
+describes the format).
 
 `RunRecord.save()` writes `results/<run_id>/manifest.json`, `predictions.jsonl` (if
 given), and a `notes.md` template to fill in. `scripts/rebuild_index.py` regenerates
-`results/README.md` + `EXPERIMENTS.md` from those.
+`results/INDEX.md` + `results/EXPERIMENTS.md` from those.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ CANONICAL_METRICS = (
     "train_loss",
     "eval_loss",
     "sec_per_example",
-    # Reserved for the Oct milestones (PROPOSAL.md metrics) so three people don't invent
+    # Reserved for the original project plan's metrics so three people don't invent
     # three spellings. Nothing computes these yet; define them in notes.md when you do.
     "decoding_accuracy",            # intermediate-state decoding accuracy (probes / lenses)
     "early_termination_necessity",  # accuracy drop when the scratchpad is truncated at
@@ -157,7 +157,7 @@ def load_all_runs(results_dir: Path | str = RESULTS_DIR) -> list[dict[str, Any]]
 
 
 def index_row(record: RunRecord | dict[str, Any]) -> str:
-    """One markdown row for results/README.md."""
+    """One markdown row for results/INDEX.md."""
     r = record.to_dict() if isinstance(record, RunRecord) else record
     m = r["metrics"]
     acc = m.get("final_answer_accuracy")

@@ -1,6 +1,6 @@
-"""t29: RuleChain readability by loop crossings (probe version of t28b). Pre-registered in prereg/t_predictions.md (t29).
+"""t29: RuleChain readability by loop crossings (probe version of t28b). Pre-registered in docs/preregistration.md (t29).
 
-  ../codi/.venv/bin/python scripts/necessity/rc_readability.py <model> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/rc_readability.py <model> <device> <out json>
   model: gated | sim | simsf | startlast | relay | stab.  SMOKE=1: tiny.
 
 Probes: for each level L (2-6), latent input site j (0-5) and intermediate value v_k (1 <= k <= L-1), a multinomial logistic regression
@@ -28,8 +28,8 @@ sys.path.insert(0, str(HERE))
 import adapters  # noqa: E402
 
 MODEL, DEV, OUT = sys.argv[1:4]; SMOKE = int(os.environ.get('SMOKE', '0'))
-BASE = adapters.BASE; T26 = BASE / 'codi_audit_artifacts/t26'
-sys.path.insert(0, str(adapters.REPO / 'scripts/codi_null_audit'))
+BASE = adapters.BASE; T26 = adapters.ART / 't26'
+sys.path.insert(0, str(adapters.REPO / 'scripts/analysis'))
 import rc as RC  # noqa: E402
 ad = adapters.RuleChainCODI(MODEL, DEV); K = ad.n_latents
 data = 'synthetic_data_v2_l1to7w_startlast' if MODEL in ('gated', 'sim', 'startlast') else 'synthetic_data_v2_l1to7w'

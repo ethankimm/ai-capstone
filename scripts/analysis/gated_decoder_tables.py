@@ -1,5 +1,5 @@
-"""Tables for b27_gated_decoder.json. Usage: a29_gated_decoder.py <json>.
-Exact read = decoded value equals the true step value. Headline cells fixed in b27's docstring before any read."""
+"""Tables for gated_decoder.py output. Usage: gated_decoder_tables.py <output dir>/gated_decoder.json.
+Exact read = decoded value equals the true step value. Headline cells fixed in gated_decoder.py's docstring before any read."""
 import json, sys
 import numpy as np
 R = json.load(open(sys.argv[1])); SITES = ['t1'] + [f'h{s+1}' for s in range(6)] + ['colon']; LAY = [0, 2, 4, 8, 12]
@@ -48,6 +48,6 @@ for m in models:
     for L, o in R[m].items():
         V = np.array(o['V']); print(f'  {m} L{L}: ' + ' '.join(f"v_{j} {acc(o['cells'][f'h{j+1}|0']['half'], V, j):.2f}->{acc(o['cells'][f'h{j+1}|0']['full'], V, j):.2f}" for j in range(1, min(int(L), 6))))
 
-print('\n## Calibration against b23 (ungated, all items, value before the last rule at h4 layer 2; b23: L3 .49, L4 .21, L5 .12)')
+print('\n## Calibration against b23_right_wrong.py, archive branch (ungated, all items, value before the last rule at h4 layer 2; b23: L3 .49, L4 .21, L5 .12)')
 for L, o in R.get('ungated', {}).items():
     V = np.array(o['V']); print(f"  L{L}: {acc(o['cells']['h4|2']['full'], V, V.shape[1] - 2):.2f}")

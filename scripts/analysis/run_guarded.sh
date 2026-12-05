@@ -2,7 +2,7 @@
 # usage: run_guarded.sh <log> <python args...>; one job, MPS capped, killed if swap passes the limit
 LOG=$1; shift
 export PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.6 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.5 OMP_NUM_THREADS=6 PYTORCH_ENABLE_MPS_FALLBACK=1
-cd /Users/henninglindig/Documents/Penn/CIS5980/codi
+cd "${LRM_WORKSPACE:-$(cd "$(dirname "$0")/../../.." && pwd)}/codi"   # the patched CODI checkout (docs/reproduce.md)
 nice -n 5 .venv/bin/python "$@" > $LOG 2>&1 &
 P=$!
 while kill -0 $P 2>/dev/null; do

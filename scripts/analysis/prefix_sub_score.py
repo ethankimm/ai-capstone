@@ -1,6 +1,6 @@
-"""t53 scoring (pre-registered in prereg/t_predictions.md, t53 + P2 correction). Offline, reads ../codi_audit_artifacts/t53/<model>.json.
+"""t53 scoring (pre-registered in docs/preregistration.md, t53 + P2 correction). Offline, reads artifacts/t53/<model>.json.
 
-  ../codi/.venv/bin/python scripts/necessity/prefix_sub_score.py <out json>
+  ../codi/.venv/bin/python scripts/analysis/prefix_sub_score.py <out json>
 
 e = smallest c with S_c = h_0 - h_c > 0 (K + 1 if none); the first latent carrying the edit is z_{e-1}.
 Position: RuleChain i (start = 0, rule i); GSM8K k = gold step index of the edited step, s and item depth by gsm8k_depth.py (strict).

@@ -52,9 +52,8 @@ chains are exactly this shape (each step needs the previous step's specific nume
 result), so a null result here is a replication of an effect the paper already
 demonstrated on its own synthetic serial task, not a new finding -- the interesting
 part is that it holds in a new domain (natural language) and model class (pretrained
-GPT-2 vs. their from-scratch ~30M-param model), not that it holds at all. See
-`HANDOFF.md`'s "Paper-faithful methodology audit" section (as of 2026-09-18; fold into
-`PROPOSAL.md`/write-up before that file is deleted) for the full citation trail and
+GPT-2 vs. their from-scratch ~30M-param model), not that it holds at all. The archive
+branch (`archive/full-research-log`, PROPOSAL.md) has the full citation trail and
 the structural differences (task class, model, scale, filler-budget-vs-difficulty
 coupling) that this reproduction does *not* control for.
 

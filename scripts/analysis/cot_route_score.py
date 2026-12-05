@@ -1,6 +1,6 @@
-"""t54 scoring (pre-registered in prereg/t_predictions.md, t54). Offline; reads ../codi_audit_artifacts/t54/<m>.json and the t31 pairs.
+"""t54 scoring (pre-registered in docs/preregistration.md, t54). Offline; reads artifacts/t54/<m>.json and the t31 pairs.
 
-  ../codi/.venv/bin/python scripts/necessity/cot_route_score.py <out json>
+  ../codi/.venv/bin/python scripts/analysis/cot_route_score.py <out json>
 
 Model route: the written steps (<<expr=res>>) before "The answer is:" in the model's own CoT, parsed with gsm8k_depth.depth_of against
 the model's own answer (the unwritten final step becomes the implicit final step). Edit distance on the model route: the edited number

@@ -6,7 +6,7 @@ questions (model answer equals the recomputed gold answer for the recipient R an
 Inputs: the t31 / t36 hop pairs of the four released checkpoints. Serial distance as in gsm8k_depth.py (strict rule);
 its definitions are reused by executing that file up to its first module-level statement.
 
-Run from ai-capstone/:  ../codi/.venv/bin/python scripts/necessity/gsm8k_steps_per_pass.py <out.json>
+Run from ai-capstone/:  ../codi/.venv/bin/python scripts/analysis/gsm8k_steps_per_pass.py <out.json>
 """
 import json
 import sys
@@ -26,11 +26,6 @@ BYQ = {qtext(e.question): i for i, e in enumerate(te)}
 HOPF = dict(codi=['t31/gsm8k_codi.json', 't31/long_gsm8k_codi.json'], sim=['t31/gsm8k_sim.json', 't31/long_gsm8k_sim.json'],
             coconut=['t31/gsm8k_coconut.json', 't31/long_gsm8k_coconut.json'],
             simcoconut=['t36/gsm8k_simcoconut.json', 't36/long_gsm8k_simcoconut.json'])
-if (A / 't47/long_gsm8k_llama.json').exists():  # t47: released Llama-3.2-1B CODI, same pairs
-    HOPF['llama'] = ['t47/gsm8k_llama.json', 't47/long_gsm8k_llama.json']
-for key, t in (('simllama1b', 't49'), ('simllama3b', 't50')):  # released SIM-CODI Llama-3.2 1B (fp32) / 3B (bf16), same pairs
-    if (A / f'{t}/long_gsm8k_{key}.json').exists():
-        HOPF[key] = [f'{t}/gsm8k_{key}.json', f'{t}/long_gsm8k_{key}.json']
 rng = np.random.default_rng(0)
 
 

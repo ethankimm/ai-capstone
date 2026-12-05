@@ -1,3 +1,8 @@
+> **About this file.** The training runbook as it stood when the paper's models were trained, kept verbatim. Sections 10-15
+> fix the recipes of the CODI models in the paper (stabilized optimizer, start value last, rule gate, SIM-CODI, pause
+> latents). Paths are relative to the repository root; files it names that the paper does not need are on the
+> `archive/full-research-log` branch. [`models.md`](models.md) summarizes the models.
+
 # RuleChain training protocol: Coconut, CODI and their references
 
 Status: **agreed 2026-10-30** (first version 2026-10-29). This is how we train and evaluate the main latent models on

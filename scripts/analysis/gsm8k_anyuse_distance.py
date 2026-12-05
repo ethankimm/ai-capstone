@@ -1,9 +1,9 @@
 """t54 post hoc: within-item hop slope on the labelled gold edit distance vs the any-use gold distance (longest path from any gold step whose
-expression contains the edited number). Run from ai-capstone/: ../codi/.venv/bin/python -I scripts/necessity/gsm8k_anyuse_distance.py"""
+expression contains the edited number). Run from ai-capstone/: ../codi/.venv/bin/python -I scripts/analysis/gsm8k_anyuse_distance.py"""
 import sys, numpy as np, json
 from collections import defaultdict
-src=open('scripts/necessity/cot_route_score.py').read().split("R = {}")[0]
-sys.argv=['x','/dev/null']; g={'__file__':'scripts/necessity/cot_route_score.py'}; exec(src,g)
+src=open('scripts/analysis/cot_route_score.py').read().split("R = {}")[0]
+sys.argv=['x','/dev/null']; g={'__file__':'scripts/analysis/cot_route_score.py'}; exec(src,g)
 rng=np.random.default_rng(0)
 def slope(rows,key):
     by=defaultdict(list)

@@ -1,8 +1,9 @@
 """Independent reimplementation of CODI's train-time passes for auditing (fp32). Runs from the CODI checkout."""
 import os, sys, json, random
 from pathlib import Path
-BASE=str(Path(__file__).resolve().parents[3])  # the folder holding ai-capstone/, codi/ and the data/run folders
-CODI=BASE+'/codi'; REPO=BASE+'/ai-capstone'
+REPO=str(Path(__file__).resolve().parents[2])
+BASE=os.environ.get('LRM_WORKSPACE', str(Path(REPO).parent))  # folder holding codi/, the checkpoints and the data (docs/reproduce.md)
+CODI=BASE+'/codi'
 os.environ.setdefault('HF_HUB_OFFLINE','1'); os.environ.setdefault('TRANSFORMERS_OFFLINE','1')
 os.environ.setdefault('TOKENIZERS_PARALLELISM','false')
 os.chdir(CODI)

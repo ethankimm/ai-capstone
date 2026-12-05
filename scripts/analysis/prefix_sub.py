@@ -1,7 +1,7 @@
 """t53: are the latents before an edit really the same for A and B, and where does the edit enter the loop?
-Pre-registered in scripts/codi_null_audit/prereg/t_predictions.md (t53).
+Pre-registered in docs/preregistration.md (t53).
 
-  ../codi/.venv/bin/python scripts/necessity/prefix_sub.py <model> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/prefix_sub.py <model> <device> <out json>
   model: gated | startlast            (RuleChain valid L2-L6; pairs of t31/<model>.json)
          gsm8k_codi | gsm8k_sim       (released GPT-2 CODI / SIM-CODI; pairs of t31/gsm8k_<m>.json + t31/long_gsm8k_<m>.json)
   env CAP (default 25): RuleChain pairs per (level, edit) cell.  env SMOKE=1: a few pairs.
@@ -35,7 +35,7 @@ import adapters  # noqa: E402
 
 MODEL, DEV, OUT = sys.argv[1:4]
 SMOKE = int(os.environ.get('SMOKE', '0')); CAP = int(os.environ.get('CAP', '25'))
-A = adapters.BASE / 'codi_audit_artifacts'
+A = adapters.ART
 RC = MODEL in ('gated', 'startlast')
 
 if RC:

@@ -1,16 +1,14 @@
 """t26 hop count: how many recurrent edges does the information that changes the answer cross? Pre-registered in
-scripts/codi_null_audit/prereg/t_predictions.md (t26; t31-t33 for the QUAL / FIRST / coconut_rc options).
+docs/preregistration.md (t26; t31-t33 for the QUAL / FIRST / coconut_rc options).
 
-  ../codi/.venv/bin/python scripts/necessity/hops.py <model> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/hops.py <model> <device> <out json>
   model: gated | sim | simsf | startlast | relay | stab   (RuleChain valid L2-L6)
          coconut_rc                                      (our Coconut-stack RuleChain c1m6, synthetic_data_v2/depth2 test L2-L6)
          simcoconut_rc                                   (Kevin's RuleChain SIM-Coconut pilot_k8_simcot_c1m6/checkpoint_26, same data, t37)
          gsm8k_codi | gsm8k_sim | gsm8k_coconut          (GSM8K test, the 1471 twin candidates of t22)
          gsm8k_simcoconut                                (released internlm/SIM_COT-GPT2-Coconut checkpoint_28, t36)
-         gsm8k_llama                                     (released zen-E/CODI-llama3.2-1b-Instruct, t47; run with FIRST=0)
-         gsm8k_simllama1b                                (released internlm/SIM_COT-LLaMA3-CODI-1B, t49; FIRST=0)
-         gsm8k_simllama3b                                (released internlm/SIM_COT-LLaMA3-CODI-3B, t50, bf16; FIRST=0)
-  env NPAIRS=N (GSM8K): only the first N candidate pairs (t50 dtype control).
+  env NPAIRS=N (GSM8K): only the first N candidate pairs.
+  env RULECHAIN_CKPTS: folder holding the RuleChain Coconut checkpoints (default <repo>/rulechain-checkpoints; docs/models.md).
   env SMOKE=1: a few pairs plus the write-back checks. CAP (default 80) recipients per (level, edit) cell on RuleChain.
   env LEVELS (default 2,3,4,5,6; t41: 7) RuleChain levels.
   env QUAL=gold (default, t26): a pair counts only if the model answers both questions right; hops = first n from which the answer is
@@ -101,7 +99,7 @@ def hop_runs(ad, R, D):
 
 
 # ---------------------------------------------------------------- RuleChain pairs
-sys.path.insert(0, str(adapters.REPO / 'scripts/codi_null_audit'))
+sys.path.insert(0, str(adapters.REPO / 'scripts/analysis'))
 NUM = re.compile(r'\d+')
 
 
@@ -161,7 +159,7 @@ if RC:
     import rc as RCmod  # noqa: E402  (parse / walk)
     if MODEL in ('coconut_rc', 'simcoconut_rc'):
         ck = 'gpt2_depth2_coconut_c1m6/checkpoint_10' if MODEL == 'coconut_rc' else 'pilot_k8_simcot_c1m6/checkpoint_26'
-        ad = adapters.GridCoconut('rulechain', DEV, 'coconut', max_new=16, path=str(adapters.REPO / 'rulechain-checkpoints' / ck))
+        ad = adapters.GridCoconut('rulechain', DEV, 'coconut', max_new=16, path=str(Path(os.environ.get('RULECHAIN_CKPTS', adapters.REPO / 'rulechain-checkpoints')) / ck))
         rows = [r for r in json.load(open(BASE / 'synthetic_data_v2/depth2/test.json')) if int(r['level']) in LV]
     else:
         ad = adapters.RuleChainCODI(MODEL, DEV)
@@ -178,13 +176,11 @@ else:
     elif MODEL == 'gsm8k_simcoconut':  # same Coconut format (base_causallm.*); SIM-CoT's step decoder (expainable_llm.*) is dropped
         ad = adapters.GridCoconut('gsm8k', DEV, 'coconut', path=str(BASE / 'grid_checkpoints/simcot_gpt2_coconut/checkpoint_28'))
         ad.n_latents = 10  # SIM-CoT gsm_simcot.yaml: c_thought 2 x max_latent_stage 5 (200-item check: .39 at 10, .295 at 6)
-    elif MODEL in adapters.LLAMA_GSM8K:  # t47: released zen-E/CODI-llama3.2-1b-Instruct; t49 / t50: internlm SIM-CODI 1B / 3B
-        ad = adapters.LLAMA_GSM8K[MODEL][1](DEV)
     else:
         ad = adapters.GSM8KCODI(DEV, ckpt=str(BASE / 'grid_checkpoints/simcot_gpt2_codi') if MODEL == 'gsm8k_sim' else None)
-    cand = json.load(open(os.environ.get('CANDS', BASE / 'codi_audit_artifacts/t22/gsm8k_twin_candidates.json')))  # t27a: CANDS = long twins
+    cand = json.load(open(os.environ.get('CANDS', adapters.ART / 't22/gsm8k_twin_candidates.json')))  # t27a: CANDS = long twins
     if SMOKE: cand = cand[:30]
-    if int(os.environ.get('NPAIRS', '0')): cand = cand[:int(os.environ['NPAIRS'])]  # t50 dtype control: first N pairs
+    if int(os.environ.get('NPAIRS', '0')): cand = cand[:int(os.environ['NPAIRS'])]
     same = lambda a, b: a is not None and a != '' and is_correct(str(a), str(b))
     parses = lambda a: a is not None and a != ''
     P = [dict(level=c['chain_len'], edit=f"step{c['step']}", s=c['chain_len'] - c['step'], id=c['recipient_idx'],

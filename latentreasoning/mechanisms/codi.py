@@ -16,8 +16,8 @@ generated between `<bot>` and `<eot>` at inference = `--inf_latent_iterations` (
 the paper, matching `--num_latent 6` at training). Each one is a full forward pass
 whose last-layer hidden state (through a 768-d projection + LayerNorm) is fed back as
 the next input embedding -- so 6 latents ~ 6 extra single-token forward passes with KV
-cache, comparable in FLOPs to 6 filler tokens, not to 6 recurrent-depth loops (see the
-compute-budget rule in the record-run skill before quoting one against the other).
+cache, comparable in FLOPs to 6 filler tokens, not to 6 recurrent-depth loops (so compare
+them at matched compute, not matched step counts).
 
 Paper <-> repo cross-reference (paper Appendix A vs `scripts/train_gpt2_gsm8k-aug.sh`
 at commit 2c23146, checked 2026-09-18): identical. lr 3e-3, 40 epochs, effective batch

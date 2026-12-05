@@ -1,9 +1,11 @@
 import os, sys, json, numpy as np
 from collections import defaultdict
 sys.argv=['x','/dev/null']
-src=open('scripts/necessity/gsm8k_depth.py').read().split("dep = np.array")[0]
+from pathlib import Path
+DEPTH=Path(__file__).with_name('gsm8k_depth.py')
+src=open(DEPTH).read().split("dep = np.array")[0]
 for MODE in ('strict','loose'):
-    os.environ['MODE']=MODE; ns={}; exec(src, ns)
+    os.environ['MODE']=MODE; ns={'__file__': str(DEPTH)}; exec(src, ns)
     INFO, BYQ, A, HOPF, qtext, down = ns['INFO'], ns['BYQ'], ns['A'], None, ns['qtext'], ns['down']
     HOPF=dict(codi=['t31/gsm8k_codi.json','t31/long_gsm8k_codi.json'], sim=['t31/gsm8k_sim.json','t31/long_gsm8k_sim.json'],
               coconut=['t31/gsm8k_coconut.json','t31/long_gsm8k_coconut.json'], simcoconut=['t36/gsm8k_simcoconut.json','t36/long_gsm8k_simcoconut.json'])

@@ -1,6 +1,6 @@
 """t27a: more GSM8K twin pairs whose edit sits >= MIN_S steps before the answer (s = chain_len - step), for the hop count.
 
-  uv run python scripts/necessity/gsm8k_long_twins.py <out json> [MIN_S=4]
+  uv run python scripts/analysis/gsm8k_long_twins.py <out json> [MIN_S=4]   (copy used by the paper: artifacts/t26/gsm8k_long_twins.json)
 
 Same generator as the t22 candidates (latentreasoning.data.minimal_pairs.generate_minimal_pair: perturb one question number that feeds
 step `step`, re-execute the gold chain), but every delta in (1, -1, 2, -2, 3, -3) that gives a valid twin is kept (not only the first),
@@ -19,7 +19,7 @@ from latentreasoning.data.minimal_pairs import generate_minimal_pair  # noqa: E4
 from latentreasoning.eval.counterfactual import parse_steps  # noqa: E402
 
 out = sys.argv[1]; MIN_S = int(sys.argv[2]) if len(sys.argv) > 2 else 4
-old = json.load(open(REPO.parent / 'codi_audit_artifacts/t22/gsm8k_twin_candidates.json')); seen = {c['twin_question'] for c in old}
+old = json.load(open(REPO / 'artifacts/t22/gsm8k_twin_candidates.json')); seen = {c['twin_question'] for c in old}
 ex = load_gsm8k_aug(split='test', n=None, seed=None); rng = random.Random(5980); rows = []
 for e in ex:
     steps = parse_steps(e.rationale); n = len(steps)

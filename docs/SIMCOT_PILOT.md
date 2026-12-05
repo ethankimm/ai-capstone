@@ -1,3 +1,7 @@
+> **About this file.** Kevin Nguyen's write-up of the SIM-Coconut run (record 20261104-144235), kept verbatim. It explains
+> why SIM-Coconut's accuracy collapses at L = 7: with six latents, the seventh rule has no latent of its own. Files it
+> names that the paper does not need (for example `PILOT_K8.md`) are on the `archive/full-research-log` branch.
+
 # Pilot: does step-level supervision (SIM-CoT) make Coconut's latents chain on RuleChain?
 
 Status: **done** (2026-11-04 06:42 PT). **Verdict: positive. SIM-CoT c1m6 is above `no_thoughts_m6` by +0.731 at L4-6

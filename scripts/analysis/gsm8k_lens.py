@@ -1,15 +1,15 @@
 """t30: GSM8K readability by loop crossings for released CODI / Coconut / SIM-CODI, read by vocabulary projection of each latent
-(top-10 tokens, Dilgren & Wiegreffe's readout). Pre-registered in prereg/t_predictions.md (t30).
+(top-10 tokens, Dilgren & Wiegreffe's readout). Pre-registered in docs/preregistration.md (t30).
 
-  ../codi/.venv/bin/python scripts/necessity/gsm8k_lens.py <gsm8k_codi | gsm8k_coconut | gsm8k_sim | gsm8k_llama (t48)> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/gsm8k_lens.py <gsm8k_codi | gsm8k_coconut | gsm8k_sim> <device> <out json>
 
 Same pairs, step depths, refreshes and controls as t28b (sim_parallel.py), with the readout replaced: a value of B is read if its number
 token (with or without a leading space, single-token values only) is among the top-10 tokens of ANY latent input z_0..z_5, projected with
 the model's output head (GPT-2 ties input and output embeddings, so CODI's projected latents are scored the same way).
 
-t48: env READ=z (default; t30's readout of the fed-back latent inputs) or READ=h (the logit lens on the output hidden state of each pass
+env READ=z (default; t30's readout of the fed-back latent inputs) or READ=h (the logit lens on the output hidden state of each pass
 before CODI's projection, i.e. HF hidden_states[-1], after the final norm; z_s = prj(h_{s-1}), so the same positions and refreshes are
-read). The Llama release needs READ=h: its projected latents project to unrelated tokens. CODI models only.
+read). CODI models only. The paper uses READ=z.
 """
 import json
 import os
@@ -26,17 +26,14 @@ sys.path.insert(0, str(HERE))
 import adapters  # noqa: E402
 
 MODEL, DEV, OUT = sys.argv[1:4]; SMOKE = int(os.environ.get('SMOKE', '0')); TOPK = 10
-BASE = adapters.BASE; T26 = BASE / 'codi_audit_artifacts/t26'
+BASE = adapters.BASE; T26 = adapters.ART / 't26'
 if MODEL == 'gsm8k_coconut':
     ad = adapters.GridCoconut('gsm8k', DEV, 'coconut'); head = ad.head; tok = ad.tok
-elif MODEL in adapters.LLAMA_GSM8K:  # t48 / t49 / t50: released Llama-3.2 CODI 1B / SIM-CODI 1B / SIM-CODI 3B (READ=h, see the docstring)
-    ad = adapters.LLAMA_GSM8K[MODEL][1](DEV)
-    head = ad.m.codi.get_base_model().lm_head; tok = ad.tok
 else:
     ad = adapters.GSM8KCODI(DEV, ckpt=str(BASE / 'grid_checkpoints/simcot_gpt2_codi') if MODEL == 'gsm8k_sim' else None)
     head = ad.m.codi.get_base_model().lm_head; tok = ad.tok
 K = ad.n_latents
-READ = os.environ.get('READ', 'h' if MODEL in adapters.LLAMA_GSM8K else 'z')
+READ = os.environ.get('READ', 'z')
 assert READ in ('z', 'h') and (READ == 'z' or isinstance(ad, adapters.GSM8KCODI)), READ
 print(f'{MODEL}: READ={READ}', flush=True)
 from latentreasoning.data.gsm8k_aug import load_gsm8k_aug  # noqa: E402
@@ -56,7 +53,7 @@ def tok_ids(v):
     if not f.is_integer(): return None
     s = str(int(f)); ids = set()
     for form in (s, ' ' + s):
-        t = tok.encode(form, add_special_tokens=False)  # Llama prepends BOS otherwise; GPT-2 adds none, so unchanged there
+        t = tok.encode(form, add_special_tokens=False)
         if len(t) == 1: ids.add(t[0])
     return ids or None
 
@@ -121,12 +118,7 @@ def top_tokens(zs):
     return out
 
 
-if MODEL in adapters.LLAMA_GSM8K:  # t47 / t49 / t50 pairs are QUAL=own; keep those right on both, as the t26 (QUAL=gold) pairs are
-    T47 = BASE / 'codi_audit_artifacts' / adapters.LLAMA_GSM8K[MODEL][0]
-    pairs = [p for f in (MODEL, 'long_' + MODEL) for p in json.load(open(T47 / f'{f}.json'))['pairs']
-             if p['qualified'] and p.get('R_right') and p.get('D_right')]
-else:
-    pairs = [p for f in (MODEL, 'long_' + MODEL) for p in json.load(open(T26 / f'{f}.json'))['pairs'] if p['qualified']]
+pairs = [p for f in (MODEL, 'long_' + MODEL) for p in json.load(open(T26 / f'{f}.json'))['pairs'] if p['qualified']]
 if SMOKE: pairs = pairs[:6]
 items = []; t0 = time.time(); n_skip = 0
 for i, p in enumerate(pairs):

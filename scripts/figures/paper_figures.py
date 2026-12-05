@@ -1,21 +1,27 @@
-"""Draft figures for the hop-count paper (Nov 16 draft). Reads saved outputs only; runs no model.
+"""Every figure in the paper, from saved outputs only (no model is run). Writes PDFs into paper/figures/.
 
-  python3 scripts/necessity/paper_figures.py [out dir]      (default: ~/Documents/Penn/CIS5980/paper-draft/figures)
+  python3 scripts/figures/paper_figures.py [out dir]          # all figures (needs numpy + matplotlib)
+  ONLY=fig_readability python3 scripts/figures/paper_figures.py   # one figure
 
-Inputs (codi_audit_artifacts):
-  t26/{gated,sim,simsf,startlast,relay,stab}.json      hop counts + clean accuracy (t26)
-  t26/ref_{startlast0,stab0}.json                      matched CODI-0 accuracy (t27c)
-  t26/gsm8k_depth_hops.json                            GSM8K pairs with dependency depth (export of t26 + t27a pairs)
-  t26/rcread_*.json, lens_gsm8k_codi.json, sim_parallel_b.json   readability by refresh (t29, t30, t28b)
-  t15_*.json                                           RuleChain route split (record 20261108-073431)
-  t37/hops.json, t41/*.json                            RuleChain SIM-Coconut hops (t37); L7 hops + accuracy (t41)
-  ai-capstone/results/<record>/manifest.json           RuleChain Coconut hops (t33), GSM8K hops by serial distance (t42),
-                                                       hidden-path monitor cells (t34, t37)
-
-Main-paper figures: schematic, hops, depth_failure, readability, monitor. depth_failure shows the matched start-last
-models plus the relay control (and, for accuracy, the no-loop references: CODI-0 and the pause-token model); hops shows the
-released GSM8K checkpoints. depth_failure_all (every model) and hops_by_s (RuleChain by steps from the edit) go in the appendix. The GSM8K hop distribution and the route
-split are still written (fig4_*, fig6_*) but the paper no longer includes them.
+Paper figure (LaTeX label in paper/paper.tex) -> output -> function -> inputs (artifacts/ = analysis outputs, see
+artifacts/README.md; results/ = run records):
+  fig:schematic             fig1_refresh_schematic.pdf  fig_schematic           none (drawing)
+  fig:accuracy              depth_failure.pdf           fig_depth_failure       test records in results/ (TEST_RECORD below); hop counts
+                                                                                artifacts/t31/<model>.json (L2-6) + artifacts/t41/<model>.json (L7)
+  fig:readability           readability.pdf             fig_readability         artifacts/t26/rcread_<model>.json + artifacts/t26/<model>.json
+                                                                                (t29 probes), artifacts/t26/sim_parallel_b.json (t28b),
+                                                                                artifacts/t26/lens_gsm8k_codi.json (t30)
+  fig:gsm8k-vs-rulechain    gsm8k_vs_rulechain.pdf      fig_gsm8k_vs_rulechain  artifacts/steps_per_pass/gsm8k_steps_per_pass.json,
+                                                                                artifacts/t31/{sim,startlast}.json
+  fig:all-models            depth_failure_all.pdf       fig_depth_failure_all   as fig:accuracy, plus artifacts/t37/hops.json (SIM-Coconut),
+                                                                                artifacts/t31/coconut_rc.json (Coconut), artifacts/t55/r1.json
+                                                                                (40-epoch CODI)
+  fig:hops-by-s             hops_by_s.pdf               fig_hops_by_s           artifacts/t31/<model>.json, artifacts/t37/hops.json,
+                                                                                artifacts/t31/coconut_rc.json
+  fig:hops-vs-accuracy      hops_vs_accuracy.pdf        fig_hops_vs_accuracy    as fig:all-models
+  fig:route-split           fig6_route_split.pdf        fig_route_split         artifacts/t15/<model>.json
+The rule-mix and answer-distribution figures (Appendix B) come from scripts/rulechain_stats.py. Every number the text quotes
+is recomputed by scripts/figures/paper_numbers.py.
 """
 import json
 import re
@@ -31,9 +37,9 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.legend import Legend  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
-ART = Path.home() / 'Documents/Penn/CIS5980/codi_audit_artifacts'; T26 = ART / 't26'
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / 'Documents/Penn/CIS5980/paper-draft/figures'
-OUT.mkdir(parents=True, exist_ok=True)
+REPO = Path(__file__).resolve().parents[2]
+ART = REPO / 'artifacts'; T26 = ART / 't26'
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 and __name__ == '__main__' else REPO / 'paper/figures'
 K = 6; RNG = np.random.default_rng(0)
 
 # ---------------------------------------------------------------- style (validated categorical slots, light mode, print)
@@ -42,26 +48,29 @@ INK, INK2, MUTED, GRID = '#0b0b0b', '#52514e', '#8a8984', '#e4e3df'
 C = dict(gated='#2a78d6', sim='#eb6834', simsf='#1baf7a', startlast='#eda100', relay='#e87ba4', stab='#008300', codi0='#8a8984',
          simcoconut='#6250d6', coconut='#e34948',
          gsm8k_codi='#eda100', gsm8k_sim='#eb6834', gsm8k_coconut='#e34948', gsm8k_simcoconut='#6250d6',
-         gated_rule='#2a78d6', gated_start='#2a78d6', codi0_sl='#6f6e69', pause='#6f6e69', codi0_sf='#b3b2ad')
+         gated_rule='#2a78d6', gated_start='#2a78d6', codi0_sl='#6f6e69', pause='#6f6e69', codi0_sf='#b3b2ad',
+         codi40='#9a6b2f', codi0_40='#9a6b2f', cot=INK)
 NAME = dict(gated='Rule-gated CODI', sim='SIM-CODI', simsf='SIM-CODI (start first)', startlast='CODI (start last)', relay='CODI (relay)',
             stab='CODI (stabilised)', codi0='CODI-0 (no latents)', simcoconut='SIM-Coconut', coconut='Coconut',
             gsm8k_codi='CODI', gsm8k_sim='SIM-CODI', gsm8k_coconut='Coconut', gsm8k_simcoconut='SIM-Coconut',
             gated_rule='Rule-gated CODI, rule edits', gated_start='Rule-gated CODI, start edits',
-            codi0_sl='CODI-0 (start last)', pause='Pause-token CODI (start last)', codi0_sf='CODI-0 (start first)')
+            codi0_sl='CODI-0 (start last)', pause='Pause-token CODI (start last)', codi0_sf='CODI-0 (start first)',
+            codi40='CODI (40 epochs)', codi0_40='CODI-0 (40 epochs)', cot='CoT reference (start first)')
 MK = dict(gated='o', sim='s', simsf='D', startlast='^', relay='v', stab='P', codi0='x', simcoconut='X', coconut='h',
           gsm8k_codi='^', gsm8k_sim='s', gsm8k_coconut='h', gsm8k_simcoconut='X',
-          gated_rule='o', gated_start='o', codi0_sl='x', pause='+', codi0_sf='x')
+          gated_rule='o', gated_start='o', codi0_sl='x', pause='+', codi0_sf='x', codi40='<', codi0_40='x', cot='*')
 # Recipe group is the comparison the paper makes: per-step structure is drawn solid, standard recipes dashed.
 PERSTEP = ('gated', 'gated_rule', 'gated_start', 'sim', 'simsf', 'simcoconut', 'gsm8k_sim', 'gsm8k_simcoconut')
-REFS = ('codi0_sl', 'pause', 'codi0_sf')   # no loop: zero latent passes, or six positions with constant inputs
+REFS = ('codi0_sl', 'pause', 'codi0_sf', 'codi0_40', 'cot')   # references: no loop (zero latent passes, or six positions
+# with constant inputs), and the CoT model that writes every step
 OPEN = ('gated_start',)                    # drawn with open markers
 # The main figures carry the matched start-last models plus the relay control; the appendix versions show every model.
 MAIN = ('gated', 'sim', 'startlast', 'relay')
-ALL = ('gated', 'sim', 'simsf', 'simcoconut', 'startlast', 'relay', 'stab', 'coconut')
+ALL = ('gated', 'sim', 'simsf', 'simcoconut', 'startlast', 'relay', 'stab', 'coconut', 'codi40')
 GROUP = lambda m: 'per-step' if m in PERSTEP else 'ref' if m in REFS else 'standard'
-GTITLE = {'per-step': 'Per-step training (solid)', 'standard': 'Standard recipe (dashed)', 'ref': 'No loop (dotted)'}
+GTITLE = {'per-step': 'Per-step training (solid)', 'standard': 'Standard recipe (dashed)', 'ref': 'References (dotted)'}
 LS = lambda m: '-' if m in PERSTEP else (0, (1, 1.6)) if m in REFS else (0, (4, 2))
-RES = Path(__file__).resolve().parents[2] / 'results'
+RES = REPO / 'results'
 manifest = lambda rec: json.load(open(RES / rec / 'manifest.json'))['metrics']['extra']
 RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b']  # sequential blue, light -> dark
 ORD = [None, '#86b6ef', '#5598e7', '#2a78d6', '#104281']  # ordinal steps (250..650), lightest clears 2:1 on white
@@ -140,6 +149,7 @@ def _line(ax, m, xs, mu, ci=None):
     kw = dict(color=C[m], marker=MK[m], ls=LS(m))
     if m in OPEN: kw.update(mfc='white', lw=1.1)
     if m in REFS: kw.update(lw=1.2)
+    if m == 'cot': kw.update(lw=1.1, ms=5, zorder=5)   # at 1.00 it would hide under the per-step lines
     if ci is not None:
         ci = np.array(ci); h = ax.errorbar(xs, mu, yerr=[np.array(mu) - ci[:, 0], ci[:, 1] - np.array(mu)], capsize=0, elinewidth=.8, **kw)
     else: h, = ax.plot(xs, mu, **kw)
@@ -155,22 +165,6 @@ def _group_legend(ax, series, group, x, y=-.27, ncol=1):
     lg.set_in_layout(False); ax.add_artist(lg); ax.figure._legs = getattr(ax.figure, '_legs', []) + [lg]
 
 
-def fig_hops():
-    """Main figure: released GSM8K checkpoints, mean hops by serial distance (t42). The RuleChain counts by chain length
-    are panel b of depth_failure; the RuleChain counts by steps from the edit are fig_hops_by_s (appendix)."""
-    fig, ax = plt.subplots(figsize=(W * .68, 2.5)); fig._legs = []; xs = np.arange(2, 6)
-    ax.fill_between(xs, xs - 1, xs, color='#eeedea', lw=0, zorder=0)
-    ax.text(4.55, 4.75, 'one crossing\nper step', fontsize=6.3, color=INK2, ha='center', va='center')
-    G = manifest('20261114-040437_codi_gsm8k-serial-depth-reanalysis')['strict']['models']           # t42
-    for m, k in (('gsm8k_sim', 'sim'), ('gsm8k_simcoconut', 'simcoconut'), ('gsm8k_codi', 'codi'), ('gsm8k_coconut', 'coconut')):
-        h = G[k]['hops_by_serial_s']; ss = [int(s) for s in sorted(h) if h[s]['n'] >= 15]
-        _line(ax, m, ss, [h[str(s)]['mean'] for s in ss], [h[str(s)]['ci'] for s in ss])
-    ax.set_xlabel('serial distance from the edit to the answer'); ax.set_ylabel('loop crossings used (mean hops)')
-    ax.set_xticks(xs); ax.set_xlim(1.7, 5.3); ax.set_ylim(-0.25, 6.3)
-    _group_legend(ax, ax._series, 'per-step', 1.04, y=1.0); _group_legend(ax, ax._series, 'standard', 1.04, y=.6)
-    fig.tight_layout(); fig.savefig(OUT / 'hops.pdf', bbox_inches='tight', bbox_extra_artists=fig._legs); plt.close(fig)
-
-
 def fig_hops_by_s():
     """Appendix: RuleChain, every model, mean hops by the number of steps s from the edit to the answer, for edits at every
     position, L = 2-6. Own-answer pairs, as in every hop count of the paper: a pair counts if the model's own answers to A and
@@ -181,7 +175,7 @@ def fig_hops_by_s():
     ax.text(5.2, 3.0, 'one crossing\nper step', fontsize=6.3, color=INK2, ha='center', va='center')
     src = {m: ART / f't31/{m}.json' for m in ('gated', 'sim', 'simsf', 'startlast', 'relay', 'stab')}
     src.update(simcoconut=ART / 't37/hops.json', coconut=ART / 't31/coconut_rc.json')
-    for m in ALL:
+    for m in [m for m in ALL if m in src]:   # no position-wise hop count for the 40-epoch CODI
         by = defaultdict(lambda: defaultdict(list))
         for p in load(src[m])['pairs']:
             if p['qualified']: by[m if m != 'gated' else 'gated_start' if p['edit'] == 'start' else 'gated_rule'][p['s']].append(p['hops'])
@@ -207,23 +201,26 @@ TEST_RECORD = dict(gated='20261107-204814_codi_v2-l1to7w-startlast-gated-depth2-
                    coconut='20261102-022150_coconut_v2-depth2-gpt2_depth2_coconut_c1m6',
                    codi0_sl='20261106-052644_codi_v2-l1to7w-startlast-depth2-codi0',
                    codi0_sf='20261105-024111_codi_v2-l1to7w-stab-depth2-codi0',
-                   pause='20261108-182654_codi_v2-l1to7w-startlast-pause-depth2-codi')
+                   pause='20261108-182654_codi_v2-l1to7w-startlast-pause-depth2-codi',
+                   codi40='20261102-000204_codi_v2-depth2-gpt2_depth2_codi_bs64-sel',      # round 1: 40 epochs, start first, L1-12
+                   codi0_40='20261102-060537_codi_v2-depth2-gpt2_depth2_codi0',
+                   cot='20261013-052904_explicit_cot_v2-depth2-cot')                       # explicit CoT, start first, L1-12
 test_acc = lambda m: manifest(TEST_RECORD[m])['per_level_accuracy']
 
 
-def fig_depth_failure(models=MAIN, out='depth_failure.pdf'):
+def fig_depth_failure(models=MAIN, out='depth_failure.pdf', refs=('codi0_sl', 'pause', 'codi0_sf', 'cot')):
     """By chain length L = 2..7: test accuracy (a), from each model's test record, and mean hops when the start value is
     edited (b), so that the whole chain lies between the edit and the answer. Hops use own-answer pairs throughout: CODI
     models t31 (L2-6) + t41 (L7); Coconut t31/coconut_rc (t33), SIM-Coconut t37, both L2-6 only (no L7 audit)."""
     fig, axs = plt.subplots(1, 2, figsize=(W, 2.4)); Ls = [2, 3, 4, 5, 6, 7]; fig._legs = []
-    for m in REFS:   # no-loop references, accuracy only (they have no crossings to count)
+    for m in refs:   # references, accuracy only (they have no crossings to count)
         acc = test_acc(m); _line(axs[0], m, Ls, [acc[str(L)] for L in Ls])
         print(f'  depth_failure {m}: test acc', {L: round(acc[str(L)], 3) for L in Ls})
     axs[1].fill_between(Ls, [L - 1 for L in Ls], Ls, color='#eeedea', lw=0, zorder=0)
     axs[1].text(6.1, 3.7, 'one crossing\nper step', fontsize=6.3, color=INK2, ha='center', va='center')
     axs[1].axhline(K, color=MUTED, ls=':', lw=.8); axs[1].text(2.05, K + .12, 'six latents', fontsize=6.3, color=INK2, va='bottom')
     hop_src = {m: [ART / f't31/{m}.json', ART / f't41/{m}.json'] for m in ('gated', 'sim', 'simsf', 'startlast', 'relay', 'stab')}
-    hop_src.update(simcoconut=[ART / 't37/hops.json'], coconut=[ART / 't31/coconut_rc.json'])
+    hop_src.update(simcoconut=[ART / 't37/hops.json'], coconut=[ART / 't31/coconut_rc.json'], codi40=[ART / 't55/r1.json'])
     for m in models:
         acc = test_acc(m)
         by = defaultdict(list)
@@ -247,7 +244,7 @@ def fig_hops_vs_accuracy():
     against mean hops when the start value is edited (same sources as depth_failure). The ends of each line carry L."""
     fig, ax = plt.subplots(figsize=(W * .68, 2.9)); fig._legs = []
     hop_src = {m: [ART / f't31/{m}.json', ART / f't41/{m}.json'] for m in ('gated', 'sim', 'simsf', 'startlast', 'relay', 'stab')}
-    hop_src.update(simcoconut=[ART / 't37/hops.json'], coconut=[ART / 't31/coconut_rc.json'])
+    hop_src.update(simcoconut=[ART / 't37/hops.json'], coconut=[ART / 't31/coconut_rc.json'], codi40=[ART / 't55/r1.json'])
     for m in ALL:
         acc = test_acc(m); by = defaultdict(list)
         for f in hop_src[m]:
@@ -256,7 +253,7 @@ def fig_hops_vs_accuracy():
         Ls = [L for L in range(2, 8) if len(by[L]) >= 15]; h = [float(np.mean(by[L])) for L in Ls]; a = [acc[str(L)] for L in Ls]
         _line(ax, m, h, a)
         for i in (0, -1):   # the three per-step CODI lines overlap at accuracy 1, so they share one label below
-            if m not in ('gated', 'sim', 'simsf'):
+            if m not in ('gated', 'sim', 'simsf') and not (m == 'codi40' and i == 0):   # 40-epoch L=2 sits on the relay's label
                 ax.annotate(f'L={Ls[i]}', (h[i], a[i]), xytext=(4, 5 if i == 0 else -8), textcoords='offset points', fontsize=5.6, color=C[m])
     ax.annotate('L = 2', (1.85, 1.0), xytext=(0, 6), textcoords='offset points', fontsize=5.6, color=INK2, ha='center')
     ax.annotate('L = 7', (5.95, 1.0), xytext=(0, 6), textcoords='offset points', fontsize=5.6, color=INK2, ha='center')
@@ -266,58 +263,7 @@ def fig_hops_vs_accuracy():
 
 
 # ---------------------------------------------------------------- monitor: what the latents add over question + answer
-def fig_monitor():
-    """Branch taken at a middle rule, balanced accuracy. Baseline = question pass + own answer; with latents = best of +Z / +H.
-    Dot = mean over (level, rule) cells, thin line = range over cells."""
-    t34 = manifest('20261112-130851_codi_v2-l1to7w-hidden-path-detection')['by_model']
-    t37 = manifest('20261112-211705_coconut_v2-rulechain-simcot-coconut-hops-hidden-path')['hidden_path']
-    rows = [('gated', t34['gated']), ('sim', t34['sim']), ('simsf', t34['simsf']), ('simcoconut', t37),
-            ('startlast', t34['startlast']), ('relay', t34['relay']), ('stab', t34['stab'])]
-    fig, ax = plt.subplots(figsize=(W, 2.5)); ys = [7.3, 6.3, 5.3, 4.3, 2.4, 1.4, 0.4]; cb, cl = '#8a8984', C['gated']
-    for (m, lv), y in zip(rows, ys):
-        base, lat = [], []
-        for x in lv.values():
-            c = x['cells']
-            for r in sorted({k.split('|')[1] for k in c}):
-                base.append(c[f'QA|{r}']['all']); lat.append(max(c[f'{f}|{r}']['all'] for f in ('QAZ', 'QAH')))
-        b, l = np.mean(base), np.mean(lat)
-        ax.plot([b, l], [y, y], color='#c9c8c3', lw=2.2, zorder=1, solid_capstyle='round')
-        ax.plot([min(base), max(base)], [y - .17, y - .17], color=cb, lw=.8); ax.plot([min(lat), max(lat)], [y + .17, y + .17], color=cl, lw=.8)
-        ax.plot(b, y, 'o', ms=6.5, color=cb, mec='white', mew=.8, zorder=3, label='question + answer' if m == 'gated' else None)
-        ax.plot(l, y, 'o', ms=6.5, color=cl, mec='white', mew=.8, zorder=3, label='with latents' if m == 'gated' else None)
-        ax.text(1.035, y, f'+{l - b:.2f}'.replace('+0.', '+.'), fontsize=7.5, va='center', ha='left', color=INK)
-        print(f'  monitor {m}: base {b:.3f} [{min(base):.2f}, {max(base):.2f}]  latents {l:.3f} [{min(lat):.2f}, {max(lat):.2f}]  gain {l - b:+.3f}')
-    ax.set_yticks(ys); ax.set_yticklabels([NAME[m] for m, _ in rows]); ax.set_ylim(-.3, 8.6); ax.set_xlim(.4, 1.02)
-    ax.axvline(.5, color=MUTED, ls=':', lw=1); ax.text(.505, 3.35, 'chance', fontsize=6.5, color=INK2, va='center')
-    for yy, lab in ((8.25, 'Per-step training'), (3.35, 'Standard recipe')):
-        ax.text(-.012, yy, lab, transform=ax.get_yaxis_transform(), fontsize=7.5, fontweight='bold', color=INK, ha='right', va='center')
-    ax.text(1.035, 8.25, 'gain', fontsize=7, color=INK2, va='center', ha='left')
-    ax.set_xlabel('balanced accuracy: which branch did a middle rule take?'); ax.grid(axis='y', visible=False); ax.tick_params(axis='y', length=0)
-    ax.legend(loc='lower center', bbox_to_anchor=(.5, 1.0), ncol=2, handletextpad=.3, columnspacing=1.6)
-    fig.tight_layout(); fig.savefig(OUT / 'monitor.pdf', bbox_inches='tight'); plt.close(fig)
-
-
-# ---------------------------------------------------------------- Fig 4: GSM8K hop distribution by dependency depth
-def fig_gsm8k_dist():
-    D = load(T26 / 'gsm8k_depth_hops.json'); fig, axs = plt.subplots(1, 3, figsize=(W, 1.9), sharey=True)
-    cols = [RAMP[0], RAMP[2], RAMP[4], RAMP[6]]; labs = ['0', '1', '2', '3+']
-    for ax, m, pl in zip(axs, ('gsm8k_codi', 'gsm8k_sim', 'gsm8k_coconut'), 'abc'):
-        by = defaultdict(list)
-        for p in D[m]:
-            if p['depth'] is not None: by[p['depth']].append(min(p['hops'], 3))
-        ds = [d for d in sorted(by) if len(by[d]) >= 15]; bottom = np.zeros(len(ds))
-        for h in range(4):
-            v = np.array([np.mean(np.array(by[d]) == h) for d in ds])
-            ax.bar(ds, v, bottom=bottom, color=cols[h], width=.72, edgecolor='white', linewidth=1, label=f"{labs[h]} hop{'' if labs[h] == '1' else 's'}")
-            bottom += v
-        for d in ds: ax.text(d, 1.02, f'n={len(by[d])}', ha='center', fontsize=6.2, color=INK2)
-        ax.set_xticks(ds); ax.set_xlabel('dependency depth'); title(ax, pl, NAME[m], pad=11); ax.set_ylim(0, 1.0); ax.grid(axis='x', visible=False)
-    axs[0].set_ylabel('share of pairs')
-    axs[2].legend(loc='center left', bbox_to_anchor=(1.0, .5), handlelength=1.2)
-    fig.tight_layout(w_pad=1); fig.savefig(OUT / 'fig4_gsm8k_hop_distribution.pdf', bbox_inches='tight'); plt.close(fig)
-
-
-# ---------------------------------------------------------------- Fig 5: readability by refresh, aligned at the crossing
+# ---------------------------------------------------------------- readability by refresh, aligned at the crossing
 NUMRE = re.compile(r'<<([^=<>]*)=([^<>]*)>>')
 
 
@@ -349,7 +295,7 @@ def rc_read_summary(m, edit=None):
     """t29 items of a RuleChain model, rescored as in rc_readability.py, optionally for one edit type ('start' / 'rule').
     The saved items carry no edit type, so it is recovered by replaying the script's pair selection; every item is checked
     against the replay (level, step, d and both values)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'codi_null_audit'))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'analysis'))
     import rc as RC
     vals = lambda q: RC.walk(*RC.parse(q))[0]
     items = load(T26 / f'rcread_{m}.json')['items']; cnt = defaultdict(int); n = 0
@@ -419,7 +365,7 @@ def fig_route_split(L='4'):
     for ax, (cnd, ttl), pl in zip(axs, conds, 'abc'):
         M = np.full((len(ms), K + 1), np.nan)
         for i, m in enumerate(ms):
-            r = load(ART / f't15_{m}.json')[L]['res']
+            r = load(ART / f't15/{m}.json')[L]['res']
             for j in range(K): M[i, j] = r[f'{cnd}_{j}']['follows']
             if f'{cnd}_all' in r: M[i, K] = r[f'{cnd}_all']['follows']
         ax.imshow(np.nan_to_num(M, nan=0), cmap=cmap, vmin=0, vmax=1, aspect='auto')
@@ -461,9 +407,16 @@ def fig_gsm8k_vs_rulechain():
     fig.tight_layout(); fig.savefig(OUT / 'gsm8k_vs_rulechain.pdf', bbox_inches='tight'); plt.close(fig)
 
 
+# Appendix: the RuleChain models that the main figure does not show, with their start-first no-loop references.
+REST = ('simsf', 'simcoconut', 'stab', 'coconut', 'codi40')
+def fig_depth_failure_all():
+    fig_depth_failure(REST, 'depth_failure_all.pdf', refs=('codi0_sf', 'codi0_40'))
+
 import os  # noqa: E402
-if os.environ.get('ONLY'):  # ONLY=<function name>: write one figure, skip the rest
-    globals()[os.environ['ONLY']](); print('wrote', os.environ['ONLY']); sys.exit()
-for f in (fig_schematic, fig_hops, fig_depth_failure, fig_monitor, fig_readability, fig_gsm8k_dist, fig_route_split):
-    f(); print('wrote', f.__name__)
-fig_hops_by_s(); fig_hops_vs_accuracy(); fig_depth_failure(ALL, 'depth_failure_all.pdf'); print('wrote appendix versions (all models)')
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    if os.environ.get('ONLY'):  # ONLY=<function name>: write one figure, skip the rest
+        globals()[os.environ['ONLY']](); print('wrote', os.environ['ONLY']); sys.exit()
+    for f in (fig_schematic, fig_depth_failure, fig_readability, fig_gsm8k_vs_rulechain, fig_depth_failure_all, fig_hops_by_s,
+              fig_hops_vs_accuracy, fig_route_split):
+        f(); print('wrote', getattr(f, '__name__', f))

@@ -1,5 +1,6 @@
 """sha256 assert for the registered synthetic v2 data files + the timing parser (no GPU/model deps)."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -36,7 +37,7 @@ def test_mismatch_raises(tmp_path):
 
 
 def test_real_files_match_if_present():
-    data = Path.home() / "Documents/Penn/CIS5980/synthetic_data_v2"
+    data = Path(os.environ.get("LRM_WORKSPACE", ROOT.parent)) / "synthetic_data_v2"  # docs/reproduce.md
     if not (data / "depth2/test.json").exists():
         pytest.skip("v2 data not on this machine")
     for task in ("depth2", "modal"):

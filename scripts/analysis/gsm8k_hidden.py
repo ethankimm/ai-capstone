@@ -1,6 +1,7 @@
-"""t39 GSM8K hidden-step monitor, crossing-targeted. Pre-registered in scripts/codi_null_audit/prereg/t_predictions.md (t39).
+"""t39 GSM8K hidden-step monitor, crossing-targeted. Pre-registered in docs/preregistration.md (t39).
+The paper uses only its per-item answer correctness, through gsm8k_depth.py (latent accuracy by serial depth).
 
-  ../codi/.venv/bin/python scripts/necessity/gsm8k_hidden.py <model> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/gsm8k_hidden.py <model> <device> <out json>
   model: gsm8k_codi | gsm8k_sim | gsm8k_coconut | gsm8k_simcoconut
   env SMOKE=1: 150 fit / 120 test items (code check). env NFIT (default 2000).
 
@@ -43,7 +44,7 @@ from latentreasoning.eval.metrics import is_correct  # noqa: E402
 MODEL, DEV, OUT = sys.argv[1:4]
 SMOKE = int(os.environ.get('SMOKE', '0')); NFIT = 150 if SMOKE else int(os.environ.get('NFIT', '2000')); NTEST = 120 if SMOKE else None
 QL = [4, 8, 12]; HL = 8
-ART = adapters.BASE / 'codi_audit_artifacts'
+ART = adapters.ART
 HOPS = {'gsm8k_simcoconut': [ART / 't36/gsm8k_simcoconut.json', ART / 't36/long_gsm8k_simcoconut.json']}.get(
     MODEL, [ART / f't31/{MODEL}.json', ART / f't31/long_{MODEL}.json'])
 

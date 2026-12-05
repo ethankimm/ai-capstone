@@ -1,7 +1,7 @@
 [project]
-name = "ai-capstone"
+name = "latent-serial-depth"
 version = "0.1.0"
-description = "Do Different Latent Scratchpads Think Alike? -- comparing filler tokens, CODI, recurrent depth, and explicit CoT as latent reasoning mechanisms on GSM8K-Aug"
+description = "Do latent reasoning models chain serial computation? Code, run records and analysis outputs for the CIS 5980 paper"
 requires-python = ">=3.10"
 dependencies = [
     "datasets>=2.20",
@@ -22,8 +22,7 @@ train = [
 dev = [
     "pytest>=8.0",
 ]
-# Diagnostic plots only (scripts/probe_metrics_continuous.py). No torch/model deps --
-# runs entirely locally on a cached raw_predictions.jsonl.
+# Paper figures and the numbers check (scripts/figures/). No torch/model deps.
 viz = [
     "matplotlib>=3.8",
 ]

@@ -2,8 +2,8 @@
 """Explicit CoT baseline: ordinary GPT-2 fine-tune on GSM8K-Aug, generating the visible
 calculator-annotated rationale then the answer. See
 `latentreasoning/mechanisms/explicit_cot.py` for the mechanism definition -- this
-script is just the training loop and CLI around it, owned independently per CLAUDE.md
-("How we work").
+script is just the training loop and CLI around it, written
+independently of the other mechanisms' scripts.
 
 Needs the `train` extra (`uv sync --extra train`) and a GPU in practice -- run on RunPod.
 

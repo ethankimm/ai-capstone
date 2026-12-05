@@ -1,5 +1,5 @@
 """Route split on RuleChain CODI models (t12's design on the RuleChain harness): does a latent's value reach the answer through the recurrent
-input or through its own keys/values (attention)? Usage: t15_rc_route_split.py <codi_null_audit dir> <device> <out dir>; env MODEL =
+input or through its own keys/values (attention)? Usage: route_split_rulechain.py <repo>/scripts/analysis <device> <out dir> (t15; writes <out dir>/<MODEL>.json, kept in artifacts/t15/); env MODEL =
 gated | sim | simsf | startlast | relay | stab (simsf = SIM-CODI start-first, added 2026-11-08 for t21a). LEVELS=3,4,5 (default) sets
 the valid levels. SMOKE=1: L4, 40 items, with own-cache and own-input write-back checks.
 Full: valid L3-L5 (start-first valid for relay / stab).
@@ -120,5 +120,5 @@ for L in LV:
     print(time.strftime('%H:%M'), f'{MODEL} L{L} ' + ' | '.join(f"j{j}: b {o['res'][f'both_{j}']['follows']:.2f} i {o['res'][f'input_{j}']['follows']:.2f} "
           f"kv {o['res'][f'kv_{j}']['follows']:.2f} kvna {o['res'][f'kv_noans_{j}']['follows']:.2f}" for j in range(NL))
           + f" | all: b {o['res']['both_all']['follows']:.2f} kv {o['res']['kv_all']['follows']:.2f} (n={o['res']['both_all']['n']})", flush=True)
-    json.dump(RES, open(OUT + (f'/t15_{MODEL}_smoke.json' if SMOKE else f'/t15_{MODEL}.json'), 'w'))
+    json.dump(RES, open(OUT + (f'/{MODEL}_smoke.json' if SMOKE else f'/{MODEL}.json'), 'w'))
 print('DONE')

@@ -1,7 +1,7 @@
 """t28 / t28b: does released SIM-CODI compute GSM8K steps in parallel from the question, or chained through the loop?
-Pre-registered in scripts/codi_null_audit/prereg/t_predictions.md (t28) before running.
+Pre-registered in docs/preregistration.md (t28) before running.
 
-  ../codi/.venv/bin/python scripts/necessity/sim_parallel.py <device> <out json>     (SMOKE=1: 6 pairs)
+  ../codi/.venv/bin/python scripts/analysis/sim_parallel.py <device> <out json>     (SMOKE=1: 6 pairs)
 
 Pairs: SIM's qualified t26 / t27a GSM8K pairs (A = recipient, B = donor). B's gold step values are recomputed from A's solution with
 the one changed number. Changed steps of B are split into
@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 import adapters  # noqa: E402
 
 DEV, OUT = sys.argv[1:3]; SMOKE = int(os.environ.get('SMOKE', '0'))
-BASE = adapters.BASE; T26 = BASE / 'codi_audit_artifacts/t26'
+BASE = adapters.BASE; T26 = adapters.ART / 't26'
 SIM_DIR = BASE / 'grid_checkpoints/simcot_gpt2_codi'
 LATENT = os.environ.get('LATENT', 'sim')  # t28c: LATENT=codi decodes released CODI's latents with SIM's decoder (negative control)
 ad = adapters.GSM8KCODI(DEV, ckpt=str(SIM_DIR) if LATENT == 'sim' else None); K = ad.n_latents; tok = ad.tok

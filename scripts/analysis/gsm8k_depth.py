@@ -1,6 +1,6 @@
-"""t42: GSM8K serial chain depth (offline). Pre-registered in scripts/codi_null_audit/prereg/t_predictions.md (t42).
+"""t42: GSM8K serial chain depth (offline). Pre-registered in docs/preregistration.md (t42).
 
-  ../codi/.venv/bin/python scripts/necessity/gsm8k_depth.py <out json>
+  ../codi/.venv/bin/python scripts/analysis/gsm8k_depth.py <out json>
 
 Depth: parse the calculator rationale (<<expr=result>> per step). Step j depends on step i < j when a number in j's expression
 equals i's result (latest such i). strict: only when that number does not also appear in the question (as a digit string or a
@@ -21,7 +21,7 @@ import numpy as np
 
 from latentreasoning.data.gsm8k_aug import load_gsm8k_aug
 
-ROOT = Path('/Users/henninglindig/Documents/Penn/CIS5980'); A = ROOT / 'codi_audit_artifacts'; RES = ROOT / 'ai-capstone/results'
+REPO = Path(__file__).resolve().parents[2]; A = REPO / 'artifacts'; RES = REPO / 'results'  # artifacts/README.md
 OUT = sys.argv[1]; rng = np.random.default_rng(0); NB = 2000
 STEP = re.compile(r'<<([^<>=]*)=([^<>]*)>>'); NUM = re.compile(r'\d[\d,]*(?:\.\d+)?')
 WORDS = dict(one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10, eleven=11, twelve=12, fifteen=15,
@@ -120,7 +120,10 @@ for s in sorted(tab): print(f'  steps {s:3s} n {sum(tab[s].values()):4d}  depth'
 
 # ---- B. accuracy: Kevin's matched pair + teacher
 def load_preds(prefix): return {r['question']: r for r in map(json.loads, open(next(RES.glob(prefix + '*')) / 'predictions.jsonl'))}
-c0, c1 = load_preds('20261103-225715'), load_preds('20261104-012327')
+# Kevin's matched GSM8K-Aug CODI / CODI-0 pair (records 20261103-225715, 20261104-012327) is on the archive branch; the
+# paper does not use this section, so it is skipped when the records are absent.
+HAVE_PAIR = all(any(RES.glob(p + '*')) for p in ('20261103-225715', '20261104-012327'))
+c0, c1 = (load_preds('20261103-225715'), load_preds('20261104-012327')) if HAVE_PAIR else ({}, {})
 rows = []
 for q, r in c1.items():
     i = BYQ.get(qtext(q))

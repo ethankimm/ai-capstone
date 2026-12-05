@@ -2,7 +2,7 @@
 """Filler-tokens (Pfau, Merrill & Bowman 2024, arXiv:2404.15758) fine-tune + eval on
 GPT-2 / GSM8K-Aug. See `latentreasoning/mechanisms/filler_tokens.py` for the mechanism
 definition (compute_steps splicing, gotchas) -- this script is just the training loop
-and CLI around it, owned independently per CLAUDE.md ("How we work").
+and CLI around it, written independently of the other mechanisms' scripts.
 
 Needs the `train` extra (`uv sync --extra train`) and a GPU in practice -- run on RunPod.
 

@@ -7,10 +7,10 @@ purpose: for the Sep 25 reproductions everyone builds their mechanism their own 
 (own training loop, own prompt format, own generation), and we compare methodologies
 and gaps afterwards. What *is* shared, so numbers stay comparable:
 
-  1. data   -- `latentreasoning.data.gsm8k_aug.load_gsm8k_aug` with the eval settings in
-               `configs/mechanisms/*.yaml` (`eval_n`, `eval_seed`, split)
+  1. data   -- `latentreasoning.data.gsm8k_aug.load_gsm8k_aug` with the shared eval settings
+               (`eval_n=200`, `eval_seed=0`, `split="test"`)
   2. scoring -- `latentreasoning.eval.harness.score_outputs(examples, raw_outputs)`
-  3. logging -- `latentreasoning.runlog.manifest.RunRecord` (see the `record-run` skill)
+  3. logging -- `latentreasoning.runlog.manifest.RunRecord` (format: results/README.md)
 
 `compute_steps` is the one cross-mechanism knob: filler tokens emitted / loop
 iterations r / continuous-thought tokens. Budgeted mechanisms report it in

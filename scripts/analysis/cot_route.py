@@ -1,9 +1,9 @@
 """t54: the model's own route. The released CODI checkpoints share weights with their CoT teacher, so the same weights can write the
 solution out. This script generates that explicit CoT (greedy) for every GSM8K test item and for every donor question of the t31 pairs
 the model answers right on both sides; scoring (cot_route_score.py) parses the model's own <<expr=res>> steps into a dependency graph
-and recomputes depth and edit distance on it. Pre-registered in prereg/t_predictions.md (t54).
+and recomputes depth and edit distance on it. Pre-registered in docs/preregistration.md (t54).
 
-  ../codi/.venv/bin/python scripts/necessity/cot_route.py <codi|sim> <device> <out json>
+  ../codi/.venv/bin/python scripts/analysis/cot_route.py <codi|sim> <device> <out json>
   env SMOKE=N: only N questions.
 
 Teacher input as teacher_dependence.py / CODI training: tok(question) followed directly by the CoT tokens, then "The answer is: <a>".
@@ -25,7 +25,7 @@ import adapters  # noqa: E402
 
 M, DEV, OUT = sys.argv[1:4]; SMOKE = int(os.environ.get('SMOKE', '0'))
 ad = adapters.GSM8KCODI(DEV, ckpt=str(adapters.BASE / 'grid_checkpoints/simcot_gpt2_codi') if M == 'sim' else None)
-tok = ad.tok; lm = ad.m.codi.get_base_model(); V = 50257; A = adapters.BASE / 'codi_audit_artifacts'
+tok = ad.tok; lm = ad.m.codi.get_base_model(); V = 50257; A = adapters.ART
 from latentreasoning.data.gsm8k_aug import load_gsm8k_aug  # noqa: E402
 
 qs = [e.question for e in load_gsm8k_aug(split='test', n=None, seed=None)]

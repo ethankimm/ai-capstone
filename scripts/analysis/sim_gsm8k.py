@@ -1,7 +1,7 @@
 """t22 / t23: released SIM-CODI GPT-2 (internlm/SIM_COT-GPT2-CODI) vs released CODI GPT-2 (zen-E/CODI-gpt2) on GSM8K.
-Pre-registered in scripts/codi_null_audit/prereg/t_predictions.md (t22, t23), commit 6a1e88b.
+Pre-registered in docs/preregistration.md (t22, t23), commit 6a1e88b.
 
-Usage (CODI checkout as cwd, CODI venv; via codi_audit_artifacts/run_guarded.sh):
+Usage (CODI checkout as cwd, CODI venv; via scripts/analysis/run_guarded.sh):
   sim_gsm8k.py <ai-capstone dir> sweep <sim|codi> <device> <out dir>
   sim_gsm8k.py <ai-capstone dir> route <sim|codi> <device> <out dir>
 SMOKE=1: 12 items / 6 pairs.
@@ -9,7 +9,7 @@ SMOKE=1: 12 items / 6 pairs.
 sweep: every GSM8K test item (1319). Answer after k = 0..6 latent passes (cache copied after each pass, answer decoded from it, the
   same generation path as t12 / CODI's decode_answer). At k = 6 also: SIM's step decoder applied to z_0..z_6 (greedy, '<<a op b=c>>'),
   and logit-lens top-1 token at the question's last position and at each latent pass, layers 4/6/8/10/12.
-route: twin pairs = the 1471 candidates of 20260927-004340 (regenerated exactly: codi_audit_artifacts/t22/gsm8k_twin_candidates.json),
+route: twin pairs = the 1471 candidates of 20260927-004340 (regenerated exactly: artifacts/t22/gsm8k_twin_candidates.json),
   qualified for THIS model (recipient and twin answered right, same question token length). Per site s = 0..5 (input of pass s):
   both_s (twin's z_s fed in), input_s (twin's z_s fed in, pass s's keys/values reset to the recipient's), kv_s (own z_s, twin's keys/values
   at pass s), kv_noans_s (kv_s with the answer masked from pass s); both_all, kv_all. After both_s: the step decoder on the downstream
@@ -28,7 +28,7 @@ from decode_patch_codi import encode_question
 from latentreasoning.data.gsm8k_aug import load_gsm8k_aug
 from latentreasoning.eval.metrics import extract_final_number, is_correct
 
-BASE = os.path.dirname(REPO)
+BASE = os.environ.get('LRM_WORKSPACE', os.path.dirname(REPO))
 SIM_DIR = BASE + '/grid_checkpoints/simcot_gpt2_codi'
 CODI_DIR = os.path.expanduser('~/.cache/huggingface/hub/models--zen-E--CODI-gpt2/snapshots/fd641b3d3edc59e4f534b55588e906588c9e36bb')
 CK = SIM_DIR if MODEL == 'sim' else CODI_DIR
@@ -181,7 +181,7 @@ elif MODE == 'conf':
     json.dump(dict(model=MODEL, items=res), open(f'{OUT}/t25_conf_{MODEL}{tag}.json', 'w'))
     print(f'{MODEL} accuracy {sum(x["correct"] for x in res) / len(res):.3f}')
 elif MODE == 'route':
-    pairs = json.load(open(BASE + '/codi_audit_artifacts/t22/gsm8k_twin_candidates.json'))
+    pairs = json.load(open(REPO + '/artifacts/t22/gsm8k_twin_candidates.json'))
     if SMOKE: pairs = pairs[:40]
     res = []; nq = 0
     for k, p in enumerate(pairs):

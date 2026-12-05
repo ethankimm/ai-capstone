@@ -18,7 +18,7 @@ import torch, transformers  # noqa: E402
 from src.model import DataArguments, ModelArguments, TrainingArguments  # noqa: E402
 import diagnose_codi_latents  # noqa: E402,F401 (patches torch.load for CPU)
 from eval_codi import build_model, encode_and_think, tokenize_questions  # noqa: E402
-sys.path.insert(0, str(R / "codi_null_audit"))
+sys.path.insert(0, str(R / "analysis"))
 args = [a for a in sys.argv[1:]]
 ref = args.pop(args.index("--ref-codi") + 1) if "--ref-codi" in args else None
 if ref: args.remove("--ref-codi")

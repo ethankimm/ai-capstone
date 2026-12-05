@@ -10,7 +10,7 @@ Usage (from the CODI checkout, its venv): python ../ai-capstone/scripts/check_ru
 import json, re, sys
 from pathlib import Path
 R = Path(__file__).resolve().parent
-sys.path.insert(0, str(R / "codi_null_audit"))
+sys.path.insert(0, str(R / "analysis"))
 from harness import *  # noqa: E402,F403 (chdirs to the CODI checkout)
 from eval_codi import encode_and_think, tokenize_questions  # noqa: E402
 from src.model import RuleGate  # noqa: E402

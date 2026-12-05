@@ -1,3 +1,11 @@
+> **About this file.** This is the pre-registration log, kept verbatim: each entry was written and committed before
+> the analysis it describes was run, and the "Scoring" entries were added afterwards with the results. Analyses carry
+> t-numbers (t1-t58); the paper uses t15, t21a, t22, t26-t33, t36, t37, t39, t41, t42 and t53-t55
+> ([`evidence.md`](evidence.md) says where). Scripts named here by their original paths (`scripts/necessity/`,
+> `scripts/codi_null_audit/`) are now in `scripts/analysis/` ([`reproduce.md`](reproduce.md#old-paths)); the scripts and
+> outputs of the other analyses are on the `archive/full-research-log` branch. `HANDOFF_*` files mentioned in entries were
+> working notes and are not part of the repository.
+
 # Predictions written 2026-11-07 16:00 PST before any t1/t2/t3 output exists (HANDOFF_2026-11-07)
 
 Step 1 (readable x used; thresholds readable = probe best-of >= .5 with shuffled <= .06, used = swap follows >= .5 or same-level mean acc <= .5):

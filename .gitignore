@@ -39,5 +39,18 @@ checkpoints/
 *.safetensors
 wandb/
 
+# Checkpoints kept next to the repo (docs/models.md)
+rulechain-checkpoints/
+
+# LaTeX build files (paper/)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
+paper/*.fls
+paper/*.fdb_latexmk
+
 # OS
 .DS_Store
