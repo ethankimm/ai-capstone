@@ -1,0 +1,322 @@
+{
+  "run_id": "20261129-165234_codi_v2-rulechain-rule-type-swap",
+  "mechanism": "codi",
+  "stage": "full_run",
+  "model": {
+    "backbone": "gpt2",
+    "checkpoint": "nine RuleChain CODI checkpoints (docs/models.md: startlast, stab, relay, gated, sim, simsf, startlast0, stab0, pause) and two Coconut-stack checkpoints (simcoconut: pilot_k8_simcot_c1m6/checkpoint_26; coconut: gpt2_depth2_coconut_c1m6/checkpoint_10)",
+    "n_params": null
+  },
+  "dataset": {
+    "name": "synthetic-depth2",
+    "split": "test",
+    "n_examples": 11950,
+    "seed": 0
+  },
+  "metrics": {
+    "compute_steps": 6,
+    "extra": {
+      "unit": "swap pairs: one test item (depth2_k8 test, L3-L6, 500 per level) with one rule of type X replaced by a fresh rule of type Y; change = accuracy on edited minus accuracy on originals, in points, same pairs for every model",
+      "outputs": "artifacts/rule_swap/<key>/summary.json (per model), artifacts/rule_swap/aggregate.{json,md} (Tables tab:rule-swap-pooled, tab:rule-swap-models)",
+      "pairs_by_direction": {
+        "P->P": 1310,
+        "P->T": 1348,
+        "P->D": 1309,
+        "T->P": 1095,
+        "T->T": 1529,
+        "T->D": 1422,
+        "D->P": 1109,
+        "D->T": 1404,
+        "D->D": 1424
+      },
+      "pooled_informative_models": {
+        "P->P": {
+          "change_pts": 0.27,
+          "ci_pts": [
+            -0.5,
+            1.03
+          ],
+          "p": 0.49285781581428184,
+          "n_models": 7
+        },
+        "P->T": {
+          "change_pts": -3.92,
+          "ci_pts": [
+            -4.96,
+            -2.88
+          ],
+          "p": 1.6147933110744355e-13,
+          "n_models": 7
+        },
+        "P->D": {
+          "change_pts": -4.96,
+          "ci_pts": [
+            -6.02,
+            -3.91
+          ],
+          "p": 3.9928601982854415e-20,
+          "n_models": 7
+        },
+        "T->P": {
+          "change_pts": 0.76,
+          "ci_pts": [
+            -0.38,
+            1.9
+          ],
+          "p": 0.19077081796668513,
+          "n_models": 7
+        },
+        "T->T": {
+          "change_pts": 0.1,
+          "ci_pts": [
+            -0.84,
+            1.05
+          ],
+          "p": 0.8347932304249334,
+          "n_models": 7
+        },
+        "T->D": {
+          "change_pts": -0.51,
+          "ci_pts": [
+            -1.49,
+            0.47
+          ],
+          "p": 0.3110904922203713,
+          "n_models": 7
+        },
+        "D->P": {
+          "change_pts": 1.04,
+          "ci_pts": [
+            -0.12,
+            2.19
+          ],
+          "p": 0.07845511261397138,
+          "n_models": 7
+        },
+        "D->T": {
+          "change_pts": -1.7,
+          "ci_pts": [
+            -2.7,
+            -0.7
+          ],
+          "p": 0.0008246671772571264,
+          "n_models": 7
+        },
+        "D->D": {
+          "change_pts": -0.77,
+          "ci_pts": [
+            -1.66,
+            0.13
+          ],
+          "p": 0.09444947402521445,
+          "n_models": 7
+        }
+      },
+      "models": {
+        "startlast": {
+          "name": "CODI (start last)",
+          "group": "latent",
+          "acc_on_originals": 0.2486,
+          "status": "informative",
+          "change_pts": {
+            "P->P": -1.15,
+            "P->T": -5.12,
+            "P->D": -3.82,
+            "T->P": 0.91,
+            "T->T": -1.7,
+            "T->D": -0.14,
+            "D->P": 2.61,
+            "D->T": -0.07,
+            "D->D": -1.19
+          }
+        },
+        "stab": {
+          "name": "CODI (stabilized)",
+          "group": "latent",
+          "acc_on_originals": 0.6259,
+          "status": "informative",
+          "change_pts": {
+            "P->P": -1.22,
+            "P->T": -4.3,
+            "P->D": -3.82,
+            "T->P": -1.0,
+            "T->T": 0.07,
+            "T->D": 1.05,
+            "D->P": -1.89,
+            "D->T": -4.77,
+            "D->D": -1.9
+          }
+        },
+        "relay": {
+          "name": "CODI (relay)",
+          "group": "latent",
+          "acc_on_originals": 0.7028,
+          "status": "informative",
+          "change_pts": {
+            "P->P": 0.84,
+            "P->T": -1.41,
+            "P->D": -2.52,
+            "T->P": -0.82,
+            "T->T": 0.52,
+            "T->D": 0.56,
+            "D->P": -2.98,
+            "D->T": -4.63,
+            "D->D": 0.63
+          }
+        },
+        "coconut": {
+          "name": "Coconut",
+          "group": "latent",
+          "acc_on_originals": 0.0582,
+          "status": "floor",
+          "change_pts": {
+            "P->P": 0.08,
+            "P->T": 0.59,
+            "P->D": 0.15,
+            "T->P": 1.1,
+            "T->T": 0.46,
+            "T->D": 0.42,
+            "D->P": 1.8,
+            "D->T": 0.71,
+            "D->D": 1.26
+          }
+        },
+        "gated": {
+          "name": "Rule-gated CODI",
+          "group": "per-step",
+          "acc_on_originals": 1.0,
+          "status": "ceiling",
+          "change_pts": {
+            "P->P": 0.0,
+            "P->T": -0.07,
+            "P->D": -0.15,
+            "T->P": 0.0,
+            "T->T": 0.0,
+            "T->D": 0.0,
+            "D->P": 0.0,
+            "D->T": 0.0,
+            "D->D": 0.0
+          }
+        },
+        "sim": {
+          "name": "SIM-CODI (start last)",
+          "group": "per-step",
+          "acc_on_originals": 1.0,
+          "status": "ceiling",
+          "change_pts": {
+            "P->P": 0.0,
+            "P->T": 0.0,
+            "P->D": -0.08,
+            "T->P": 0.0,
+            "T->T": 0.0,
+            "T->D": 0.0,
+            "D->P": 0.0,
+            "D->T": -0.07,
+            "D->D": 0.0
+          }
+        },
+        "simsf": {
+          "name": "SIM-CODI (start first)",
+          "group": "per-step",
+          "acc_on_originals": 0.988,
+          "status": "ceiling",
+          "change_pts": {
+            "P->P": 0.31,
+            "P->T": -0.07,
+            "P->D": 0.0,
+            "T->P": -0.27,
+            "T->T": -0.13,
+            "T->D": 0.35,
+            "D->P": -0.99,
+            "D->T": -0.07,
+            "D->D": 0.14
+          }
+        },
+        "simcoconut": {
+          "name": "SIM-Coconut",
+          "group": "per-step",
+          "acc_on_originals": 0.81,
+          "status": "informative",
+          "change_pts": {
+            "P->P": 0.15,
+            "P->T": -9.05,
+            "P->D": -13.98,
+            "T->P": 4.02,
+            "T->T": -0.78,
+            "T->D": -2.95,
+            "D->P": 5.68,
+            "D->T": 1.42,
+            "D->D": -1.12
+          }
+        },
+        "startlast0": {
+          "name": "CODI-0 (start last)",
+          "group": "no-loop",
+          "acc_on_originals": 0.1204,
+          "status": "informative",
+          "change_pts": {
+            "P->P": 0.99,
+            "P->T": -2.3,
+            "P->D": -4.43,
+            "T->P": 0.73,
+            "T->T": 1.18,
+            "T->D": -0.56,
+            "D->P": 1.62,
+            "D->T": -1.21,
+            "D->D": -0.07
+          }
+        },
+        "stab0": {
+          "name": "CODI-0 (start first)",
+          "group": "no-loop",
+          "acc_on_originals": 0.6036,
+          "status": "informative",
+          "change_pts": {
+            "P->P": 0.92,
+            "P->T": -3.26,
+            "P->D": -0.92,
+            "T->P": -2.47,
+            "T->T": 1.18,
+            "T->D": 2.25,
+            "D->P": -3.88,
+            "D->T": -5.91,
+            "D->D": -0.63
+          }
+        },
+        "pause": {
+          "name": "Pause-token CODI",
+          "group": "no-loop",
+          "acc_on_originals": 0.1923,
+          "status": "informative",
+          "change_pts": {
+            "P->P": 0.76,
+            "P->T": -2.23,
+            "P->D": -3.9,
+            "T->P": 1.28,
+            "T->T": 0.2,
+            "T->D": -2.18,
+            "D->P": 3.43,
+            "D->T": 0.14,
+            "D->D": -1.19
+          }
+        }
+      }
+    }
+  },
+  "hyperparams": {
+    "levels": "3-6",
+    "per_level": 500,
+    "directions": "P/T/D x P/T/D (X->X = same-type control)",
+    "tries_per_swap": 100,
+    "pooled": "inverse-variance mean over models whose originals score between 0.10 and 0.95; Bonferroni over 9 directions"
+  },
+  "seed": 0,
+  "hardware": "Apple M3 Pro, MPS, fp32",
+  "author": "Ethan Kim",
+  "notes": "",
+  "timestamp_utc": "2026-11-29T16:52:34+00:00",
+  "git": {
+    "commit": "none (run from scripts outside the repository; added to scripts/analysis/ on branch ethan/validity-tests)",
+    "dirty": null
+  }
+}

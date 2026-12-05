@@ -47,3 +47,5 @@ folder and `docs/evidence.md`. Accuracy is `-` for analysis records, whose numbe
 | [20261124-152808_codi_prefix-substitution-entry-point](20261124-152808_codi_prefix-substitution-entry-point/) | codi | gpt2 (rule-gated CODI, start-last CODI; released GSM8K CODI) | validation (n=1235) | 6 | - | 53 | full_run | Henning Lindig |
 | [20261124-152808_codi_gsm8k-model-cot-route-depth](20261124-152808_codi_gsm8k-model-cot-route-depth/) | codi | gpt2 (released CODI and SIM-CODI, teacher mode) | test (n=3343) | 0 | - | 0 | full_run | Henning Lindig |
 | [20261124-152808_codi_rulechain-epoch-sweep-hop-count](20261124-152808_codi_rulechain-epoch-sweep-hop-count/) | codi | gpt2 (start-last CODI at epochs 6/8/10/12; round-1 40-epoch start-first CODI) | validation (n=10000) | 6 | - | 0 | full_run | Henning Lindig |
+| [20261129-165234_codi_v2-rulechain-rule-type-swap](20261129-165234_codi_v2-rulechain-rule-type-swap/) | codi | gpt2 | test (n=11950) | 6 | - | 0 | full_run | Ethan Kim |
+| [20261202-163100_codi_v2-rulechain-placebo-control](20261202-163100_codi_v2-rulechain-placebo-control/) | codi | gpt2 | validation (n=2813) | 6 | - | 0 | full_run | Ethan Kim |
