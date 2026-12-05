@@ -183,12 +183,12 @@ def main() -> None:
         run_id=new_run_id("codi", aa.slug), mechanism="codi", stage=aa.stage,
         model=ModelInfo(backbone="gpt2", checkpoint=aa.checkpoint_label or model_args.ckpt_dir,
                         n_params=sum(p.numel() for p in model.parameters())),
-        dataset=DatasetInfo(name="synthetic-depth2", split="test", n_examples=len(test), seed=None),
+        dataset=DatasetInfo(name=f"synthetic-{test[0].get('task', 'depth2')}", split="test", n_examples=len(test), seed=None),
         metrics=metrics,
         hyperparams={"inference": {"latent_iterations": K, "batch_size": data_args.batch_size, "dtype": "float32",
                                    "device": device, "perm_seed": aa.perm_seed}, "test_json": aa.test_json},
         seed=None, hardware=f"{aa.hardware} / {device}",
-        notes="RuleChain CODI latent geometry + per-site mean/resample ablation, all positions kept.")
+        notes=f"{test[0].get('task', 'depth2')} CODI latent geometry + per-site mean/resample ablation, all positions kept.")
     manifest = record.save(predictions=records)
     (manifest.parent / "eval_command.txt").write_text(argv + "\n")
     print(f"run_id={record.run_id} -> fill in {manifest.parent / 'notes.md'}, then: uv run python scripts/rebuild_index.py")
