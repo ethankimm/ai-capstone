@@ -1,0 +1,519 @@
+% Template for paper drafts.
+% Compile from this directory:
+%   pdflatex ccpaper_v2.tex
+\documentclass[twoside]{article}
+\usepackage{ccpaper}
+
+\usepackage{lmodern}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{etoolbox}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{lscape}
+\usepackage{longtable}
+\usepackage{colortbl}
+\usepackage{svg}
+\usepackage{pdfcomment}
+\usepackage{vcell}
+\usepackage{float}
+
+% ----- Template toggles -----
+\newif\ifdraft
+\drafttrue
+
+\newif\ifdyslexic
+\dyslexicfalse
+% \dyslexictrue
+
+\input{custom_defs}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,uniquename=false,uniquelist=false]{biblatex}
+\addbibresource{sources.bib}
+
+\captionsetup{font=small}
+\setlist{itemsep=1pt,topsep=3pt}
+
+\title{Do Latent Reasoning Models Chain Serial Computation?}
+\subtitle{Milestone 5}
+\author{Henning Lindig, Kevin Nguyen, Ethan Kim}
+\date{\today}
+\prof{} % the style needs \prof set; add a name here if wanted
+\course{CIS 5980 - AI Capstone}
+
+\onehalfspacing
+
+\begin{document}
+    \nolinenumbers
+    \maketitle
+
+\begin{abstract}
+Chain-of-thought (CoT) relies on the fact that a transformer can carry out only a limited number of dependent steps in one forward pass, so long computations must be written out. Latent reasoning models (LRMs) such as Coconut and CODI instead feed each pass's final hidden state back in as the next input (a \emph{latent}), so serial computation can in principle continue without text. Prior work asks whether latents are used or decodable, not how much serial computation they carry. We measure this with the \emph{hop count}: we change one number in a question and count how many latents the change must pass through, one after another, before the model's answer changes. Each such step, a \emph{crossing}, adds at most one forward pass of serial computation, so the hop count measures how far a model's computation extends beyond a single pass. We pair it with \emph{RuleChain}, a task whose serial depth is set by its number of rules and, unlike GSM8K, ProntoQA, or ProsQA, extends well beyond one forward pass. Across eight GPT-2 small models trained on RuleChain, standard Coconut and CODI use zero to two crossings regardless of task depth and fail on deeper chains, while models with per-step structure, from a per-step attention mask or SIM-CoT's step loss, use one crossing per rule, with each intermediate value readable only once its crossings exist. Released CODI and Coconut GSM8K checkpoints use around two crossings, while SIM-CoT checkpoints produce longer chains. However, GSM8K is too shallow to show whether chaining continues. The hop count and RuleChain thus offer a direct, causal audit of whether and how far LRMs chain serial computation.\footnote{Code and data can be found at \url{https://github.com/ethankimm/ai-capstone}.}
+\end{abstract}
+
+    \section{Introduction}
+    \label{sec:intro}
+
+Reading a large language model's explicit chain of thought (CoT) is one of the few ways to monitor its reasoning for misbehavior that training did not prevent. For example, a CoT monitor catches reward hacking in coding tasks far more often than inspecting only the model's actions \parencite{baker2025monitoring}. \textcite{emmons2025necessary} find that for complex, multi-step reasoning where CoT is necessary, models struggle to evade CoT monitors. This is because a transformer processes its input through a fixed stack of layers, and each layer can build only on the outputs of the previous layer. This imposes an upper bound on the number of sequential steps that can fit in one forward pass. We call the longest chain of dependent steps that a model can compute in one forward pass, which depends on the number of layers, the task, and the model's representation of the task, its \textit{empirical single-pass reach}. Existing theory formalizes this limit \parencite{li2024chain}. In practice, a model's accuracy without CoT falls as the number of dependent steps grows \parencite{yao2025implicit,nanda2026nocot}. Standard autoregressive transformers bypass this limitation by writing intermediate tokens which incorporate the preceding results into the CoT for future passes to read. Long computations must therefore be represented in the written text where a monitor can inspect them \parencite{korbak2025oversight}. This argument does not require the CoT to be faithful in general, and it often is not \parencite{turpin2023language,lanham2023measuring}; it requires only that computation too deep for one pass appear in the text in some form. 
+
+Latent reasoning models (LRMs) such as Coconut \parencite{hao2024training} and CODI \parencite{shen2025codi} remove this trace by feeding the final hidden state back as the next input. We call these fed-back vectors \emph{latents}, and a forward pass whose input is a latent a \emph{latent pass}. Text monitors cannot read these latents, and \textcite{korbak2025oversight} name latent reasoning as a threat to CoT monitorability. Other classes of monitors, such as probes on a model's internal activations, can still read latents but may not be able to reliably recover the trace. Any computation longer than the single-pass reach must leave one pass's final layer and re-enter as the next pass's latent input, a step we call a \emph{loop crossing}. Each of these provides capacity for serial computation just as a CoT token does. A model looped $n$ times can simulate $n$ steps of CoT \parencite{saunshi2025looped}. However, the existence of this extra serial capacity does not establish that current LRMs exploit it. 
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig1_refresh_schematic.pdf}
+\caption{The hop count. Run $M_0$ gives the model question B with the latents of question A, which differs in one number; each later run uses the latents the previous run produced (arrows: one loop crossing). After $n$ runs, B's information has crossed the loop at most $n$ times. The hop count is the first run from which the answer stays B's; here, 2.}
+\label{fig:schematic}
+\end{figure}
+
+Prior work asks whether latents are used at all. They are often bypassed on logic tasks but used on arithmetic such as GSM8K, where intermediate values can be decoded from them \parencite{dilgren2026latent}. However, this work does not establish how much sequential computation the latents actually carry, which is what poses the monitorability risk. The closest depth-controlled study finds that small CODI models, with 2 to 7 layers, rarely build a full latent rollout beyond two to three steps \parencite{liang2026latent}. This may be a result of standard Coconut and CODI recipes not informing individual latents what to hold. Two alternatives impose \emph{per-step structure}: a per-step attention mask that lets each latent pass see only its own step of the problem, so that each result must pass through the loop, and SIM-CoT's loss, which trains each latent to decode one step of the CoT \parencite{wei2025simcot}. This raises an important open question that we seek to answer. \textbf{RQ: To what extent do latent reasoning models use latent passes to perform serial computation beyond their single-pass reach?}
+
+To answer this question, we require a methodology for counting loop crossings and a task deeper than single-pass reach. First, we introduce the \emph{hop count}: the number of loop crossings a change to the question must make before it changes the model's answer (Figure~\ref{fig:schematic}). We give the model the edited question with the latents from the original one and rerun it repeatedly, each time feeding in the latents the previous run produced, so the edit can advance at most one crossing per run. A model that reads the answer straight from the question switches at once; one that computes a step per crossing needs one run per step. For evaluating LRMs, common benchmarks such as GSM8K, ProntoQA and ProsQA do not meet the task criteria (Appendix~\ref{app:task}). We therefore build \emph{RuleChain}, a task adapted from the chain task of nocot-bench \parencite{nanda2026nocot}, whose depth is set by its number of rules. We measure a model's single-pass reach with controlled models trained on the same data without the latent loops.
+
+We audit eight latent GPT-2 small models trained on RuleChain and four released GSM8K checkpoints. Standard Coconut and CODI use zero to two crossings regardless of depth and lose accuracy instead of crossing more, while per-step structure gives one crossing per rule, with each intermediate value readable only once its crossings exist. GSM8K is too shallow to show whether chaining continues past two crossings. While these results are limited to GPT-2 small and current latent methods, RuleChain and the hop count can be reused to check the serial chaining capabilities of future latent models and recipes.
+  
+    \section{Related Work}
+    \label{sec:related}
+
+\textbf{Monitoring reasoning.} Beyond the CoT-monitoring work in Section~\ref{sec:intro}, \textcite{ferreira2026outofsight} find that monitorability depends more on the task and on access to internals than on whether reasoning is latent, but do not account for the serial computation a task requires.
+
+\textbf{Latent reasoning.} Coconut \parencite{hao2024training} feeds the last hidden state back as the next input embedding, CODI \parencite{shen2025codi} distills a CoT teacher's final hidden states into such latents, and SIM-CoT adds a per-step decoder loss to Coconut and CODI \parencite{wei2025simcot}. Similarly, looped and recurrent-depth models add depth by reusing layers \parencite{saunshi2025looped,geiping2025recurrent}. Pause and filler tokens are two related ideas that add additional computation without feeding the hidden state back \parencite{goyal2024pause,pfau2024dots}, which our pause-token control (Section~\ref{sec:accuracy}) matches. 
+
+\textbf{Do latents carry computation?} Prior work suggests that they often do not. Accuracy can survive cutting latent steps to zero on GSM8K \parencite{cui2026latent}, steering latents barely changes outputs \parencite{zhang2025latenttokens}, and pretrained models fine-tuned for latent reasoning often read answers off the question \parencite{rizvimartel2026illusion}. Where latents do matter, intermediate values can be decoded from them with linear probes or the logit lens \parencite{nostalgebraist2020logit,cywinski2025latent,dilgren2026latent}, but decoded patterns also appear in matched models without latents \parencite{aswal2026observable}, and a value can be readable yet change nothing when patched \parencite{meng2022locating,merin2026present}. Probes and patching both have known failure modes \parencite{hewitt2019designing,zhang2024bestpractices,mcgrath2023hydra}. Such work asks whether a latent is used or readable; we ask how many serial steps the latents carry, and pair each readout with a causal test and a chance control.
+
+\textbf{Serial depth and shortcuts.} Theory shows that a transformer with a fixed number of layers can carry out only a limited number of dependent steps in one pass, and that CoT lifts this limit by feeding each written step back as input \parencite{li2024chain,merrill2024expressive}. \textcite{browncohen2026opaque} call the longest computation a model can do without readable intermediate steps its opaque serial depth; single-pass reach is an empirical, task-specific version of this. The number of layers needed for implicit multi-hop reasoning grows linearly with the number of hops \parencite{yao2025implicit}, and deeper models are better at combining learned operations in new ways \parencite{petty2024depth}.
+
+\textbf{Depth-controlled tasks.} Measuring a model's serial depth requires a task whose depth is known and cannot be shortcut. Common reasoning tasks fail one of these requirements: ProntoQA \parencite{saparov2023language} and ProsQA have two answers and state intermediates in the prompt; additive chains \parencite{yu2024implicit} and parity \parencite{cabannes2024iteration} can be computed in any order; and solvable-group tasks can be solved in constant depth \parencite{liu2023shortcuts}. nocot-bench \parencite{nanda2026nocot} was designed to measure how much reasoning a frontier model can do within single-pass reach without CoT, and its \emph{chain} task is its most direct test of serial depth: the model receives a start value and a list of conditional rules, such as halving the value if it is even, applies them in order, and reports the final value, so the number of rules sets the depth. Built for prompting large models, it has a few dozen items per task, values in 1--20 (so chance accuracy is high) and no step-by-step traces. RuleChain adapts it for training and auditing small latent models: 100,000 items per chain length with CoT traces, values in 0--99 with rule constants sampled per item so that rule effects cannot be memorized, a stricter filter against chains that settle on a common value, and minimal pairs for the hop count.
+
+\textbf{Closest work.} \textcite{liang2026latent} vary task depth in a 3-layer CODI model, with layer ablations up to 7, and find that it stops holding a full rollout beyond two to three steps. We test 12-layer GPT-2 and released GSM8K checkpoints, add per-step structure, and count crossings causally. Their longer chains also admit a recency shortcut, predicting the answer from the last few steps, that RuleChain blocks.
+
+    \section{Method}
+    \label{sec:methods}
+
+\textbf{Latent passes and crossings.} A model reads the question, runs $K$ latent passes ($K = 6$; 10 for the released SIM-Coconut), and then produces the answer. Latent pass $j$ takes a vector $z_j$ as input instead of a token embedding, and its final hidden state becomes $z_{j+1}$. A \emph{loop crossing} is one step from a pass's final layer to the next pass's input, including from the question to $z_1$. Attention at each layer reads only the previous layer's outputs, so it moves information between positions, including earlier passes, without adding depth. Any computation deeper than one pass's 12 layers must therefore use crossings. We measure a model's single-pass reach, the longest chain it solves without a crossing, with a matched model trained with zero latent passes (CODI-0).
+
+\textbf{The hop count.} A \emph{minimal pair} is two questions, A and B, that differ in one number and on which the model gives different answers. We give the model question B but replace its latent inputs with those from A's run, then run the model again and again, each time feeding in the latents the previous run produced. We call each such run a \emph{refresh}. Because latents are fixed within a run, B's information can cross the loop at most once more per refresh (Figure~\ref{fig:schematic}). Writing $M_n$ for the $n$-th run:
+\begin{itemize}[leftmargin=*]
+  \item $M_0$: B's question, with every latent input set to the latents that A's own run produced.
+  \item $M_n$: B's question, with latent inputs set to the latents that $M_{n-1}$ produced. The first $n$ inputs now equal B's own, so B's edit can reach the answer only through at most $n$ crossings.
+  \item \textbf{Hop count}: the first $n$ from which the model's answer equals its own answer to B and stays so. $M_K$ reproduces B's run exactly (checked on every pair), so the count lies between 0 and $K$: 0 means the answer reads the edit straight from the question; $n$ means the edit must cross the loop $n$ times.
+\end{itemize}
+
+\textbf{What the count measures.} The hop count counts crossings on the path from the edit to the answer, not the position of the last latent used: a value written into $z_1$ and read by attention to compute $z_4$ has crossed twice, not four times. It covers only computation that depends on the edited number. It is an upper bound on the serial computation the loop adds, for two reasons: crossings that only copy a value add to the count without adding computation, and the edited information must outweigh A's information that longer paths still carry. Low counts are therefore strong evidence that the loop adds little depth beyond single-pass reach; high counts need separate evidence that the crossings compute rather than copy, which readability by refresh provides. Unless stated otherwise, hop counts use every pair on which the model's answers to A and B differ, right or wrong.
+
+\textbf{Readability by refresh.} For each intermediate value of B that differs from A's, $d$ is the number of crossings a step-by-step chain needs before that value can sit in a latent. At each refresh, we read every latent input with three readouts: a linear probe for each chain length, latent position $z_j$ and value, trained on latents from unmodified runs; the step decoder that SIM-CoT's loss trains, in models that have one; and a top-10 logit lens; a value counts as read if any latent decodes to it. We use two controls: A's value for the same step, which should stay readable until B's replaces it, and a chance rate, the rate at which the same readouts return another pair's value at the same depth. If the model chains, B's value should be unreadable at refresh $d-1$ and readable from refresh $d$ on.
+
+
+    \section{Setup}
+    \label{sec:setup}
+
+\textbf{RuleChain.} Each item gives a start value in 0--99 and $L$ conditional rules, applied in order; which branch a rule takes depends on the current value, and the final value is the answer. An example with $L = 4$:
+\par\noindent\begin{minipage}{\linewidth}\small
+\begin{verbatim}
+Q: Start with 42. Rule 1: if it is even, halve it; otherwise add 13.
+   Rule 2: if it is below 13, double it; otherwise subtract 2.
+   Rule 3: if it is below 16, double it; otherwise subtract 12.
+   Rule 4: if it is below 13, double it; otherwise subtract 9.
+   What is the final number?
+CoT: <<42/2=21>> <<21-2=19>> <<19-12=7>> <<7*2=14>>       A: 14
+\end{verbatim}
+\end{minipage}\par\smallskip
+Each rule is a parity, threshold or double rule, chosen uniformly (Table~\ref{tab:rules}). Constants are sampled per item, giving about 25,600 distinct rules, so a model cannot memorize each rule's effect, and they are bounded so that values stay in 0--99. The CoT target writes one step per rule as \texttt{\textless{}\textless{}L op R=V\textgreater{}\textgreater{}} and does not state which branch was taken. Section~\ref{sec:related} lists how RuleChain differs from nocot-bench.
+
+\textbf{Removing shortcuts.} Synthetic generators can create shortcuts of their own \parencite{zhang2023paradox}. Following nocot-bench, we reject items that fail an identity filter (against copying the start value), an attractor filter (against guessing a common value; ours rejects any value recurring in more than 40\% of the steps, where nocot-bench rejects only chains stuck at values of at most 2), and an order filter (against ignoring rule order) (Table~\ref{tab:filters}). Shortcut solvers that skip any rule score near chance on the remaining items (Table~\ref{tab:baselines}).
+
+\textbf{Data.} We generate $L = 1$--$12$ with 100,000 training items, 2,000 validation items and 500 test items per chain length, in two orders: the start value after the rules (\emph{start last}) or before them (\emph{start first}, as in the example). With the start value last, the model reads every rule before it knows the value they apply to, so it cannot begin the chain until the final positions of the question. This keeps single-pass reach short, about two rules, so that longer chains must use the latents. With the start value first, a single pass reaches further, suggesting that the model applies rules while still reading the question (Section~\ref{sec:accuracy}). CODI models are trained on $L = 1$--$7$; plain Coconut on $L = 1$--$12$ and SIM-Coconut on $L \leq 8$, both start first. We select checkpoints on validation and report test accuracy, evaluated once. Hop counts, latent swaps (Appendix~\ref{app:extra}) and probes use validation items for CODI models (probes are fit on training items) and test items for Coconut models; analyses of wrong answers pool both splits. GSM8K analyses use its test set.
+
+\textbf{Models.} All models are GPT-2 small (124M parameters, 12 layers), with one training run or one released checkpoint each (Table~\ref{tab:models}). We train three groups of models and audit four released GSM8K checkpoints (CODI, Coconut, SIM-CODI and SIM-Coconut).
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Standard recipes.} Three CODI models and one Coconut model, trained with the original objectives. \emph{Start-last CODI} is trained on start-last data. \emph{Stabilized} and \emph{relay} CODI are trained on start-first data and differ only in optimizer settings; the relay model ends up copying one value into every latent, so its latents carry no new computation (Section~\ref{sec:rq3}).
+  \item \textbf{Per-step structure.} \emph{Rule-gated CODI} is standard CODI with the per-step mask of Section~\ref{sec:intro}: each latent pass can attend only to its own rule, so each rule's result must cross the loop to reach the next rule's pass. \emph{SIM-CODI} (one model per data order) and \emph{SIM-Coconut} add SIM-CoT's loss, which trains a decoder to read step $j$ of the CoT from latent $z_j$; their passes can still attend to every rule.
+  \item \textbf{References without a loop.} \emph{CODI-0}, the CODI recipe with zero latent passes (one per data order), measures single-pass reach. The \emph{pause-token} model has six extra positions like CODI, but each takes a learned constant input instead of the previous pass's output, which separates the effect of extra positions from that of the loop. The relay model's own CODI-0 diverged, so we compare it with the stabilized CODI-0, trained on the same data.
+\end{itemize}
+
+\textbf{Minimal pairs.} On RuleChain, for each chain length $L$ and each edit position (the start value or one of the $L$ rules), we take 80 items in random order on which a random edit to a number at that position, keeping its number of digits, changes the answer while every value stays in 0--99. The position fixes $s$, the number of rules between the edit and the answer. On GSM8K, we shift one number in a test question and recompute the gold answer from its solution, giving 2,776 candidate pairs. Since GSM8K items are not built by depth, we measure depth from each gold solution: an item's \emph{serial depth} is the longest dependency path through it, often shorter than its step count, and a pair's \emph{serial distance}, the counterpart of $s$, is the longest such path from any step that uses the edited number to the answer. In both tasks, a pair counts only if the model's answers to A and B differ; readability and latent swaps, which need gold intermediate values, use only pairs on which the model answers both questions correctly.
+
+    \section{Results}
+    \label{sec:results}
+
+The main figures show the three models trained on start-last data (standard, rule-gated and SIM-CODI) and the relay model; Figure~\ref{fig:all-models} in Appendix shows every model.
+
+\subsection{The hop count recovers a known number of crossings}
+\label{sec:hopcount-validity}
+
+We test the hop count in two cases where the correct count is known in advance.
+
+\textbf{When the architecture fixes the count.} In rule-gated CODI, each latent pass can attend only to its own rule, so an edit to rule $i$ can reach the answer only by crossing the loop once for each later rule: exactly $L - i$ times. The hop count returns this number on all 1,304 rule-edit pairs (Figure~\ref{fig:hops-by-s}).
+
+\textbf{When nothing needs to cross.} In placebo pairs, A and B differ only in constants on branches that neither question takes, so every intermediate value is the same and the hop count should be 0. It is 0 on 2,999 of 3,000 pairs across five models (Appendix~\ref{app:placebo}). Swapping in another question's latents therefore does not by itself change the answer.
+
+\subsection{Standard recipes extend single-pass reach by at most one rule}
+\label{sec:accuracy}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/depth_failure.pdf}
+\caption{Standard recipes fail on longer chains instead of crossing more. (a) RuleChain test accuracy by chain length (500 items per length); dotted grey lines are models without a loop. (b) Mean hop count when the start value is edited, so the whole chain lies between edit and answer, over all pairs whose answers differ; bootstrap 95\% intervals. The shaded band marks one crossing per step; the dotted line, the limit of six latents.}
+\label{fig:accuracy}
+\end{figure}
+
+CODI-0 shows how far one pass reaches (Figure~\ref{fig:accuracy}a). With the start value placed after the rules (start last), a single pass solves about two rules: CODI-0 scores .98 at $L = 2$ and .23 at $L = 3$. With the start value first, it reaches further and falls off gradually (.86 at $L = 3$, .56 at $L = 5$). The two models with per-step structure, rule-gated CODI and SIM-CODI, score .98 or more at every $L$, where start-last CODI-0 has fallen to .06--.08 by $L = 5$--$6$. Standard CODI helps only on shallow chains: start-last CODI gains .24 over CODI-0 at $L = 3$ but .02 at $L = 7$, and the relay and stabilized models add at most .14 and .04 to their CODI-0. Plain Coconut is weak at every length (Figure~\ref{fig:all-models}).
+
+Most of standard CODI's gain does not come from the loop. The pause-token model, with the same six extra positions but no loop, recovers all of it at $L = 3$ (+.26 against +.24); the loop adds accuracy only at $L = 4$--$6$, by .05--.14. Measured as reach, the loop adds at most about one rule: start-last CODI at $L$ never scores more than .01 above the pause-token model at $L - 1$, and the relay model at $L = 3$--$4$ matches start-first CODI-0 at $L - 1$ (.99 and .86). Accuracy cannot say how many serial steps this reflects, so we count crossings directly.
+
+\subsection{Standard recipes plateau near single-pass reach; per-step structure keeps chaining}
+\label{sec:rq1}
+
+With the start value edited, the whole chain lies between edit and answer, so a model that computes one rule per crossing should use about $L$ crossings (Figure~\ref{fig:accuracy}b).
+
+\textbf{Standard CODI uses zero to two crossings at every chain length.} The start-last and relay models use 1.0--2.2 crossings from $L = 2$ to 7, and the stabilized model stays near zero (Figure~\ref{fig:all-models}). Edits to a rule are no different: however far the edit is from the answer, these models never take more than about two crossings (Figure~\ref{fig:hops-by-s}). So as chains grow past single-pass reach, the models do not cross more often to keep up; their accuracy falls instead. At $L = 7$, start-last CODI uses 1.5 crossings and scores .07.
+
+\textbf{Per-step structure gives one crossing per rule.} Rule-gated CODI uses about $L - .2$ crossings and SIM-CODI $L - .1$ to $L$, up to the six-latent limit, and both keep these counts even on items they answer wrong. The mask forces this; SIM-CoT's loss does not, since SIM models can attend to every rule in every pass, yet SIM-CODI chains as fully as the masked model. SIM-Coconut also adds one crossing per rule, but only until its six latents run out, which explains why its accuracy collapses at $L = 7$. Its count sits about half a crossing above $L$; because the hop count is an upper bound, this extra half crossing may reflect copying rather than computation.
+
+\subsection{In chaining models, each value becomes readable once its crossings exist}
+\label{sec:rq3}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/readability.pdf}
+\caption{Share of values readable at each refresh, aligned so that 0 is the first refresh at which a value's $d$ crossings exist. Top: B's new value. Bottom: A's old value. Dotted line: chance. Readouts: linear probe (RuleChain), SIM-CODI's step decoder (released GSM8K SIM-CODI), logit lens (released GSM8K CODI). Rule-gated CODI is shown for rule edits, SIM-CODI for all edits.}
+\label{fig:readability}
+\end{figure}
+
+If a model computes one step per crossing, a value cannot appear in the latents before its crossings exist, whereas a value only copied forward would appear early (Figure~\ref{fig:readability}). This tests whether the high counts of Section~\ref{sec:rq1} reflect computation.
+
+\textbf{RuleChain.} In the three chaining models whose values probes can read (rule-gated CODI and both SIM-CODI models), B's value is almost never readable at refresh $d-1$ ($\leq .07$) and always readable at $d+1$ (1.00), while A's old value stays readable until B's replaces it. In rule-gated CODI, every value arrives exactly at $d$ for rule edits; for start-value edits, most arrive at $d+1$, because the start value usually needs its own crossing to enter $z_1$. In SIM-CODI, .64--.75 of values arrive at $d$ and the rest at $d+1$; we have not determined what distinguishes the late ones. Almost no value arrives early, so the crossings carry newly computed values rather than copies; in the relay model, by contrast, its one readable value appears after one refresh for every $d$. SIM models are trained with a step decoder, so their readability is partly built in, but rule-gated CODI receives no step labels and its values still read at 1.00 by linear probe and by the untrained logit lens.
+
+\textbf{GSM8K.} On the released GSM8K checkpoints the same timing holds for the first two crossings, though more values arrive a refresh early than on RuleChain (Appendix~\ref{app:extra}).
+
+\subsection{GSM8K is too shallow to show whether chaining continues}
+\label{sec:gsm8k}
+
+On problems it solves, released CODI adds about one crossing per serial step up to depth 3, using 1.07 crossings at serial depth 2 and 1.94 at depth 3 (Figure~\ref{fig:gsm8k-vs-rulechain}). Two independent checks agree with this count (Appendix~\ref{app:extra}), and released SIM-CODI behaves the same way.
+
+GSM8K cannot show where chaining stops: only 201 of 1,319 test items have a serial depth of four or more, and the checkpoint's own chain of thought solves only a quarter of them. On the 36 depth-4 pairs it solves, released CODI uses 2.4 of the three crossings a full chain would need, which hints at the same limit as on RuleChain but is weak support.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/gsm8k_vs_rulechain.pdf}
+\caption{Mean hop count by distance from the edit to the answer on pairs answered correctly, for released GSM8K CODI (edit at the start of the longest dependency path) and RuleChain start-last CODI, with RuleChain SIM-CODI for reference; bootstrap 95\% intervals, cells with at least 15 pairs. Start-last CODI answers too few items correctly beyond three steps to plot. The shaded band lies between $s - 1$ and $s$ crossings.}
+\label{fig:gsm8k-vs-rulechain}
+\end{figure}
+
+
+    \section{Discussion}
+    \label{sec:discussion}
+
+\textbf{Standard latents add little serial depth beyond single-pass reach.} Under standard CODI and Coconut training, models use zero to two of their six possible crossings, extend single-pass reach by at most about one rule, and lose accuracy on longer chains instead of crossing more. For these models, the computation hidden from a text monitor is bounded by about (hops $+\,1$) passes of 12 layers each, far less than $K$ latents could hold. The concern that latent reasoning removes the safety benefit of CoT monitoring \parencite{korbak2025oversight} rests on opaque serial depth growing with the number of latents \parencite{browncohen2026opaque}; in GPT-2 small, standard training does not produce this growth.
+
+\textbf{Per-step structure enables chaining and keeps it readable.} Given a per-step mask or SIM-CoT's loss, the same architecture chains one rule per crossing up to its latent limit and solves chains far beyond single-pass reach, so the breakdown \textcite{liang2026latent} report is not inevitable. Standard training likely stops early because little gradient flows through the latents: in start-first CODI, only 1--6\% passes through them until the learning rate has decayed, consistent with the weak, decaying signal that answer-only supervision gives across latent steps \parencite{chen2026supervision}. When models do chain, the intermediate values are not hidden: on RuleChain, each becomes linearly decodable from the latents at or one refresh after the crossing that computes it, and in rule-gated CODI even the untrained logit lens reads them. Readability still needs its own causal check: latents after the last step read at 1.00 yet can be swapped without changing any answer (Figure~\ref{fig:route-split}). Counting crossings with the hop count and checking readouts causally together supply part of the reasoning transparency that \textcite{shah2026transparency} ask of developers who move away from CoT. Both chaining recipes, however, take their structure from the CoT, so whether chains learned without it would be as readable remains open (Section~\ref{sec:future}).
+
+
+    \section{Limitations and Threats to Validity}
+    \label{sec:limitations}
+
+\textbf{Scope.} We study GPT-2 small (124M parameters, 12 layers) fine-tuned on RuleChain ($L = 1$--$7$; Coconut models up to 12) and four released GSM8K checkpoints, with CODI and Coconut and their per-step variants. Both tasks are arithmetic, so results may not transfer to natural language, long horizon or agentic reasoning. We do not study looped models, locate the computation inside the model, or evaluate an actual monitor (Section~\ref{sec:future}).
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Single run per model.} Each model was trained once, and optimizer settings alone moved the hop count (relay vs.\ stabilized), so other seeds could differ.
+  
+    \item \textbf{Out-of-distribution inputs.} The hop count gives the model B's question with A's latents, an input it never saw in training. If the model reaches B's answer by a shorter route on such inputs, the count is too low; the exact match on rule-gated CODI and the latent swaps in Figure~\ref{fig:route-split} suggest this is rare.
+
+    \item \textbf{Rule difficulty and mix.} Parity rules are easier than threshold and double rules (Table~\ref{tab:rule-swap-pooled}), and the order filter leaves short chains with more parity rules until the mix evens out at $L = 6$, so chains of length 2--5 may be slightly easier (Appendix~\ref{app:rule-types}).
+
+    \item \textbf{Readouts and cost.} Probes can find unused information and SIM-CoT trains latents to be readable, so we pair readouts with causal tests. Needing minimal pairs and $K+3$ runs of the model per pair (A's and B's own runs and $M_0$ through $M_K$), the hop count is an offline audit, not a runtime monitor.
+\end{itemize}
+
+    \section{Future Work}
+    \label{sec:future}
+
+\textbf{Chains learned without CoT supervision.} Both chaining recipes take their per-step structure from the CoT. The central open question for monitoring is whether a model can learn a long chain from the answer loss alone, and whether its latents would then be as readable. Methods that send more gradient through the latents without step labels, such as curricula over chain length or an answer loss after every latent pass, are a first step.
+
+\textbf{Scale, seeds and architectures.} Larger models reach further in one pass, so they need longer RuleChain items and matched no-latent models, and several seeds per recipe are needed because optimizer settings alone moved the hop count. The hop count also applies to looped and recurrent-depth models \parencite{saunshi2025looped,geiping2025recurrent}, wherever information must cross a recurrent edge to gain depth.
+
+\textbf{Beyond arithmetic.} Tasks with programmatic solutions, such as program-execution traces or multi-hop questions over a synthetic knowledge base, could supply depth-controlled minimal pairs closer to agentic settings.
+
+\textbf{From audit to monitor.} Every intermediate value in the chaining models was readable once computed, so a runtime monitor could decode and check the latent trace as a text monitor checks CoT. Whether it would catch misbehavior, or could be evaded by training, is untested.
+
+    \printbibliography
+
+
+    \appendix
+\section{RuleChain Compared with Existing Benchmarks}
+\label{app:task}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.17\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.19\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.28\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.36\textwidth-2\tabcolsep\relax}}
+\toprule
+\textbf{Benchmark} & \textbf{Task} & \textbf{Example question} & \textbf{Limitations of the benchmark} \\
+\midrule
+% TODO: "surface wording cues the operation" is our reading of "word hinting"; confirm.
+GSM8K & Grade-school math word problems written by people, with 2--8 solution steps. & ``Janet's ducks lay 16 eggs per day. She eats three for breakfast and bakes muffins with four. She sells the remainder for \$2 per egg. How much does she make every day?'' & Serial depth is not controlled. Many of the listed steps are independent, so serial depth is lower than the step count and falls in a narrow range. Surface wording cues the operation. Difficulty varies between questions. \\
+\addlinespace
+% TODO: confirm no open-source latent checkpoint is trained on SVAMP or MultiArith, and that CODI and SIM-CoT train on GSM8K-Aug for these tests.
+SVAMP & 1,000 elementary arithmetic word problems, made by varying existing problems. & ``Jack had 8 pens and Mary had 5 pens. Jack gave 3 pens to Mary. How many pens does Jack have now?'' & One or two operations per problem, so serial depth is at most 2. No open-source latent checkpoint is trained on SVAMP. Latent reasoning papers use it only as an out-of-distribution test set for models trained on GSM8K-Aug. \\
+\addlinespace
+MultiArith & 600 arithmetic word problems that combine operations. & ``Debby had 32 pieces of candy and her sister had 42. If they ate 35 pieces the first night, how many do they have left?'' & About two operations per problem. No open-source latent checkpoint is trained on MultiArith. Latent reasoning papers use it only as an out-of-distribution test set for models trained on GSM8K-Aug. \\
+\addlinespace
+% TODO: confirm no open-source latent checkpoints for ProntoQA / ProsQA (Coconut repo releases code only; SIM-CoT collection not checked).
+ProntoQA & Synthetic deduction over a made-up ontology, answered true or false. & ``Every wumpus is a tumpus. Every tumpus is a rompus. Max is a wumpus. True or false: Max is a rompus.'' & Binary label, so chance accuracy is 50\%. Every rule needed is stated in the prompt. A GPT-2 trained without CoT reaches 93.8\% \parencite{hao2024training}, which leaves little room to measure latent reasoning. No open-source latent checkpoints. \\
+\addlinespace
+ProsQA & ProntoQA-style statements arranged as a graph with distractor branches; the model picks one of two concepts. & ``Tom is a lempus. Every lempus is a scrompus. Every yumpus is a rempus. Every scrompus is a brimpus. Is Tom a brimpus or a rempus?'' & Binary choice, so chance accuracy is 50\%. Tests graph search, not a serial chain of fixed length. A GPT-2 trained without CoT reaches 76.7\% \parencite{hao2024training}. No open-source latent checkpoints. \\
+\addlinespace
+CommonsenseQA & Five-way multiple-choice questions about everyday knowledge. & ``Where would I not want a fox? (A) hen house (B) England (C) mountains (D) English hunt (E) California'' & Tests knowledge retrieval, not multi-step computation. A question has no defined number of reasoning steps, so serial depth cannot be varied or measured. \\
+\midrule
+RuleChain (ours) & A start value and $L$ conditional rules applied in order ($L = 1$--$12$); the final value is the answer. & ``Start with 42. Rule 1: if it is even, halve it; otherwise add 13. Rule 2: if it is below 13, double it; otherwise subtract 2. What is the final number?'' & Synthetic and templated, so results may not transfer to natural-language reasoning. One task family: integer arithmetic on values in 0--99. No existing checkpoints, so we train all models ourselves. \\
+\bottomrule
+\end{tabular}
+\caption{RuleChain compared with common benchmarks for latent reasoning models. None of the existing benchmarks controls serial depth. In RuleChain, the number of rules $L$ sets the depth, the rules must be applied in order because the branch a rule takes depends on the current value, filters remove shortcuts (Table~\ref{tab:filters}), and every item has a CoT target with one step per rule. Example questions are abbreviated.}
+\label{tab:benchmarks}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}}
+\toprule
+\textbf{Rule} & \textbf{Text} & \textbf{Constants} \\
+\midrule
+P (parity) & if it is even, halve it; otherwise add a & a $\in$ [1, 25] \\
+T (threshold) & if it is at least t, subtract b; otherwise add a & t $\in$ [20, 80], a $\in$ [1, min(20, 100$-$t)], b $\in$ [1, min(20, t)] \\
+D (double) & if it is below t, double it; otherwise subtract b & t $\in$ [10, 50], b $\in$ [1, t] \\
+\bottomrule
+\end{tabular}
+\caption{The three RuleChain rule types. Each rule in an item is one of these types, chosen uniformly at random. Its constants are sampled per item within the listed ranges, which keep every value in 0--99.}
+\label{tab:rules}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.317\textwidth-2\tabcolsep\relax}}
+\toprule
+\textbf{Filter} & \textbf{Rejects} & \textbf{Shortcut it blocks} \\
+\midrule
+Identity & Answer equals the start value & Copying the start value \\
+Attractor ($L \geq 5$) & One value appears in more than 40\% of the steps & Guessing a common value \\
+Order ($L \geq 2$) & Any of 8 random reorderings of the rules gives the same answer & Ignoring rule order, as additive chains allow \parencite{liu2023shortcuts,yu2024implicit} \\
+\bottomrule
+\end{tabular}
+\caption{Filters applied to each sampled RuleChain item and the shortcut each one blocks. The filters follow nocot-bench \parencite{nanda2026nocot}. Our attractor filter is stricter than the original, which rejects only chains stuck at low values.}
+\label{tab:filters}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{0.52\textwidth}p{0.38\textwidth}}
+\toprule
+\textbf{Shortcut solver} & \textbf{Accuracy (500 items per $L$)} \\
+\midrule
+Best constant guess & 2.6--4.0\% per chain length \\
+Applies only the last 6 rules & 5--8\%; at most 9\% ($L = 11$) \\
+Applies only the last 6 of 7 rules ($L = 7$) & 6\% \\
+\midrule
+\textbf{Sensitivity check} & \textbf{Result} \\
+\midrule
+Rules whose input, shifted by 1--2, changes the answer ($L = 12$) & 11.93 of 12 on average \\
+\bottomrule
+\end{tabular}
+\caption{Shortcut baselines on RuleChain. Missing even one rule leaves accuracy near the constant-guess level, and nearly every rule affects the answer.}
+\label{tab:baselines}
+\end{table}
+
+\IfFileExists{figures/fig_rulechain_answer_distribution.pdf}{%
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rulechain_answer_distribution.pdf}
+\caption{Distribution of final answers on RuleChain, pooled over $L = 1$--$12$. (a) Training split ($n = 100{,}000$). (b) Test split ($n = 6{,}000$). The dashed line marks a uniform distribution over answers 0--99 (1\% per answer). Both splits contain all 100 answers, with nonuniform frequencies.}
+\label{fig:rulechain-answer-distribution}
+\end{figure}}{}
+
+\section{Rule Types and Rule Mix}
+\label{app:rule-types}
+
+\subsection{Rule-type difficulty}
+\label{app:rule-difficulty}
+
+\textbf{Parity is the easiest rule type; threshold and double are about equally hard.} We test whether the three RuleChain rule types differ in difficulty by replacing one rule in a test chain with a rule of another type and checking whether the model's answer changes. Replacing a parity rule with a threshold or double rule lowers accuracy by 4--5 points, while the other replacements move it by 2 points or less (Table~\ref{tab:rule-swap-pooled}). Rule type therefore has a real but small effect on difficulty, and it comes almost entirely from parity.
+
+The replaced rule keeps its position, and the start value and all other rules stay the same. Replacing a rule with a new rule of the same type serves as a control and moves accuracy by less than 1 point. We ran about 1,100--1,500 pairs per replacement at $L = 3$--6 and pooled the 7 models whose accuracy on the original chains is between 10\% and 95\% (Table~\ref{tab:rule-swap-models}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Original rule} & \textbf{$\to$ Parity} & \textbf{$\to$ Threshold} & \textbf{$\to$ Double} \\
+\midrule
+Parity & +0.3 ($-$0.5 to 1.0) & \textbf{$-$3.9} ($-$5.0 to $-$2.9) & \textbf{$-$5.0} ($-$6.0 to $-$3.9) \\
+Threshold & +0.8 ($-$0.4 to 1.9) & +0.1 ($-$0.8 to 1.0) & $-$0.5 ($-$1.5 to 0.5) \\
+Double & +1.0 ($-$0.1 to 2.2) & \textbf{$-$1.7} ($-$2.7 to $-$0.7) & $-$0.8 ($-$1.7 to 0.1) \\
+\bottomrule
+\end{tabular}
+\caption{Change in accuracy when one rule is replaced, pooled over 7 models (percentage points). Each cell is the accuracy on edited chains minus the accuracy on the same original chains, with the 95\% CI. Bold: significant. The diagonal is the same-type control.}
+\label{tab:rule-swap-pooled}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{Acc.\ on originals} & \textbf{P$\to$T} & \textbf{P$\to$D} & \textbf{T$\to$P} & \textbf{T$\to$D} & \textbf{D$\to$P} & \textbf{D$\to$T} \\
+\midrule
+SIM-Coconut & 0.81 & $-$9.1 & $-$14.0 & +4.0 & $-$3.0 & +5.7 & +1.4 \\
+CODI (relay) & 0.70 & $-$1.4 & $-$2.5 & $-$0.8 & +0.6 & $-$3.0 & $-$4.6 \\
+CODI (stabilized) & 0.63 & $-$4.3 & $-$3.8 & $-$1.0 & +1.1 & $-$1.9 & $-$4.8 \\
+CODI-0 (start first) & 0.60 & $-$3.3 & $-$0.9 & $-$2.5 & +2.3 & $-$3.9 & $-$5.9 \\
+CODI (start last) & 0.25 & $-$5.1 & $-$3.8 & +0.9 & $-$0.1 & +2.6 & $-$0.1 \\
+Pause-token CODI & 0.19 & $-$2.2 & $-$3.9 & +1.3 & $-$2.2 & +3.4 & +0.1 \\
+CODI-0 (start last) & 0.12 & $-$2.3 & $-$4.4 & +0.7 & $-$0.6 & +1.6 & $-$1.2 \\
+\bottomrule
+\end{tabular}
+\caption{The same change for each model (percentage points). P = parity, T = threshold, D = double. Not pooled: rule-gated CODI and both SIM-CODI models (0.99--1.00 on originals) and plain Coconut (0.06).}
+\label{tab:rule-swap-models}
+\end{table}
+
+\subsection{Rule mix by chain length}
+\label{app:rule-mix}
+
+\textbf{Short chains have fewer threshold and double rules because of the shortcut filters, and this gap fades by $L = 6$.} Each rule's type is drawn uniformly. The order filter then rejects any chain whose answer stays the same when its rules are shuffled, because such a chain can be solved without applying the rules in order \parencite{liu2023shortcuts,yu2024implicit}. Of the three rule types (Table~\ref{tab:rules}), threshold and double rules mostly add or subtract a constant, which gives the same result in any order, so chains made of them are rejected more often; halving does not. Short chains therefore have a smaller share of threshold and double rules and a larger share of parity rules; the shares even out as chains get longer and settle near one-third from $L = 6$ on (Figure~\ref{fig:rule-mix}). Parity is the easiest rule type (Appendix~\ref{app:rule-difficulty}), so chains of length 2--5 may be slightly easier than an even mix would make them.
+
+At $L = 2$, the filter rejects about half of the chains with a threshold or double rule but only a quarter of those with a parity rule. Longer chains almost always change their answer when shuffled, so the effect fades. At $L = 1$ there is no order filter, and parity is slightly under-represented because only a parity rule can push a value above 99, which is not allowed.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig_rule_mix.png}
+\caption{Share of each rule type by chain length (500 test items per length). The dashed line marks one-third.}
+\label{fig:rule-mix}
+\end{figure}
+
+\section{Models}
+\label{app:models}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}}
+\toprule
+\textbf{Model} & \textbf{Training} & \textbf{Data} \\
+\midrule
+\multicolumn{3}{l}{\emph{Standard recipes (trained here)}} \\
+CODI (start last) & standard CODI, 6 latents & RuleChain $L$1--7, start last \\
+CODI (stabilized) & standard CODI, stabilized recipe (lr 2e-3) & RuleChain $L$1--7, start first \\
+CODI (relay) & standard CODI, lr 3e-3 & RuleChain $L$1--7, start first \\
+Coconut & Coconut, $c = 1$, $M = 6$ & RuleChain $L$1--12, start first \\
+\midrule
+\multicolumn{3}{l}{\emph{Per-step structure (trained here)}} \\
+Rule-gated CODI & each latent pass attends only to its own rule & RuleChain $L$1--7, start last \\
+SIM-CODI & CODI + SIM-CoT per-latent step decoder loss & RuleChain $L$1--7, start last \\
+SIM-CODI (start first) & as above & RuleChain $L$1--7, start first \\
+SIM-Coconut & Coconut + SIM-CoT step loss, $c = 1$, $M = 6$ & RuleChain $L \leq 8$, start first \\
+\midrule
+\multicolumn{3}{l}{\emph{No-loop references (trained here)}} \\
+CODI-0 (two) & CODI recipe with zero latent passes; one per data order & RuleChain $L$1--7 \\
+Pause-token CODI & six extra positions with learned constant inputs, no loop & RuleChain $L$1--7, start last \\
+\midrule
+\multicolumn{3}{l}{\emph{Released GSM8K checkpoints}} \\
+CODI, SIM-CODI & \texttt{zen-E/CODI-gpt2}, \texttt{internlm/SIM\_COT-GPT2-CODI}; 6 latents & GSM8K-Aug \\
+Coconut & Dilgren \& Wiegreffe's grid checkpoint; 6 latents & GSM8K-Aug \\
+SIM-Coconut & \texttt{internlm/SIM\_COT-GPT2-Coconut}; 10 latents & GSM8K-Aug \\
+\bottomrule
+\end{tabular}
+\caption{Models. All are GPT-2 small.}
+\label{tab:models}
+\end{table}
+
+\section{Additional results}
+\label{app:extra}
+
+\textbf{All RuleChain models.} Figure~\ref{fig:all-models} repeats Figure~\ref{fig:accuracy} with every RuleChain model, including stabilized CODI, SIM-CODI trained with the start value first, SIM-Coconut and plain Coconut.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/depth_failure_all.pdf}
+\caption{All RuleChain models: test accuracy (a) and mean hop count when the start value is edited (b), as in Figure~\ref{fig:accuracy}. The Coconut models have no hop count at $L = 7$.}
+\label{fig:all-models}
+\end{figure}
+
+\textbf{RuleChain hop counts for edits at every position.} Figure~\ref{fig:hops-by-s} shows the hop count by $s$, the number of rules from the edit to the answer, for edits to the start value and to every rule. Rule-gated CODI's rule edits lie exactly on $s - 1$, the count its attention mask fixes. From $s = 2$ on, SIM-CODI stays within .07 of $s$, one crossing more than the per-step mask needs for the same edit, so its count follows the schedule that training imposed rather than the fewest crossings the task needs. At $s = 1$, SIM-CODI's count is zero: the edit is to the last rule, which SIM-CODI applies in the answer pass. SIM-Coconut lies .3--.6 above $s$ until it reaches six latents. The standard models stay at or below two crossings for every $s$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/hops_by_s.pdf}
+\caption{RuleChain: mean hop count by the number of rules $s$ from the edit to the answer, over every pair whose answers differ, with bootstrap 95\% intervals. The shaded band lies between $s - 1$ and $s$ crossings. Rule-gated CODI is drawn separately for edits to a rule (filled markers) and to the start value (open markers).}
+\label{fig:hops-by-s}
+\end{figure}
+
+\textbf{Accuracy against crossings.} Figure~\ref{fig:hops-vs-accuracy} plots the two panels of Figure~\ref{fig:all-models} against each other, one point per model and chain length. The standard models trace nearly vertical lines: as chains get longer, their accuracy falls while their crossings stay put. Rule-gated CODI and SIM-CODI trace a horizontal line: crossings grow with the chain and accuracy stays near 1.00. SIM-Coconut lies between the two. The figure describes these models and does not test whether more crossings cause higher accuracy.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/hops_vs_accuracy.pdf}
+\caption{Test accuracy against mean hop count when the start value is edited, one point per model and chain length. Each line runs from $L = 2$ to the longest chain with a hop count for that model ($L = 7$, or $L = 6$ for the Coconut models).}
+\label{fig:hops-vs-accuracy}
+\end{figure}
+
+\textbf{GSM8K details.} Measured from every gold step that uses the edited number, moving an edit one step farther from the answer adds +.84 crossings for released CODI within an item [+.59, +1.26] (13 items, correct pairs), against +.16 when the distance is taken from a single labeled step. Distances read off the model's own written solution give the same slope (+.88 [+.63, +1.18]), and installing B's latents up to the edited step shows that later edits enter the loop later while the latents before the edit match A's. The checkpoint's own chain of thought solves .59, .42 and .25 of items at serial depth 2, 3 and 4 or more, close to its latent accuracy of .58, .32 and .24. Table~\ref{tab:gsm8k-hops} gives the mean hop counts of all four released checkpoints over every pair whose answers differ, binned by the single-step distance labels.
+
+\textbf{GSM8K readability.} The timing of Section~\ref{sec:rq3} holds for the first two crossings. With the released SIM-CODI's decoder, readability rises from .12 to .96 at refresh 1 for values with $d = 1$, and from .20 to .96 at refresh 2 for $d = 2$; the logit lens on released CODI shows the same pattern, against a chance rate of at most .07. Still, 7--37\% of values with $d \leq 2$ are readable early, and half to two thirds of values with $d = 3$ arrive one refresh early, either because one pass sometimes computes multiple dependent steps or because the model reaches them by a shorter route than the gold solution.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Mean hops at labeled serial distance}} \\
+\textbf{Released model} & 2 & 3 & 4 & 5 \\
+\midrule
+CODI & 1.42 & 1.75 & 1.91 & 1.87 \\
+Coconut & 1.36 & 1.55 & 1.63 & 1.72 \\
+\midrule
+SIM-CODI & 1.60 & 1.94 & 2.29 & 2.29 \\
+SIM-Coconut (10 latents) & 2.10 & 2.65 & 3.01 & 3.41 \\
+\bottomrule
+\end{tabular}
+\caption{Hop counts of the released GSM8K checkpoints over every pair whose answers differ, mostly answered wrong, binned by the distance from the single labeled step to the answer, which is too short for about a fifth of pairs. Top: standard recipes. Bottom: SIM-CoT's per-step loss.}
+\label{tab:gsm8k-hops}
+\end{table}
+
+\textbf{Which route a value takes.} A latent can pass a value on in two ways: the pass that receives it can compute the next latent from it, so that the value travels through the loop, or later positions, including the answer, can read it by attending to that pass. We separate the two with three swaps of a single latent $z_j$ between two items of the same chain length that differ in the value at that step. The \emph{full swap} feeds the other item's $z_j$ into pass $j$. The \emph{recurrent-input-only} swap does the same but resets pass $j$'s attention keys and values to the item's own, so the other item's value can travel only through the loop. The \emph{attention-only} swap keeps the item's own $z_j$ and replaces only those keys and values, so the value can travel only through attention. We also swap all six latents at once, and score the share of items whose answer becomes the one that follows from the other item's value.
+
+Figure~\ref{fig:route-split} shows $L = 4$; $L = 3$ and $L = 5$ give the same pattern. In rule-gated CODI and SIM-CODI, latents that carry an intermediate step pass it on through the loop: the recurrent-input swap moves the answer as often as the full swap (1.00 at $z_2$ and $z_3$), and the attention-only swap does nothing there. The answer then reads the last of these latents by attention ($z_4$). In start-last CODI and the relay model, no single latent moves the answer on any route. Swapping all six moves it on .22 and .83 of items, and most of that effect remains when only the attention entries are swapped (.16 and .75). Stabilized CODI's answer does not move under any swap. The released GSM8K checkpoints behave like the standard RuleChain models: swapping all latents moves .85 of CODI's answers and .83 of SIM-CODI's, entirely through the attention entries, while the recurrent-input swap moves at most .04 at any single latent. This is why the hop count follows values through attention as well as through the loop's input: a test that patched only the latent inputs would find nothing in the standard models, although their answers depend on their latents.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_route_split.pdf}
+\caption{Share of answers that follow the other item after swapping one latent ($z_1$ to $z_6$) or all six, on RuleChain items with $L = 4$. (a) Full swap. (b) Only the input that the loop feeds into the pass; not run for all six latents at once. (c) Only the attention keys and values of that pass.}
+\label{fig:route-split}
+\end{figure}
+\section{Placebo Control for the Hop Count}
+\label{app:placebo}
+
+\textbf{The hop count measures information crossing the loop, not side effects of swapping latents.} Swapping in latents from a question with the same values at every step does not change any model's answer. We build placebo pairs in which A and B have the same value at every step, so no new information needs to cross the loop, and the hop count should be 0. We then run B's question with A's latents and check whether the answer changes even though the latents carry no new information. On every model, the answer with A's latents is B's on all 300 pairs, and the hop count is 0 on 299 or 300 of 300 (Table~\ref{tab:placebo}).
+
+B changes only constants on branches that A's walk never takes, either one constant or every such constant at once. As a check that the swap can change the answer, we also run B's question with the latents of an unrelated question that has a different answer; B's answer then changes on every pair. Each version uses 300 pairs, 60 per chain length from $L = 2$ to 6, on which the model answers both A and B correctly.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{One constant edited}} & \multicolumn{2}{c}{\textbf{All untaken constants edited}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Model} & Answer not B's & Hop count $> 0$ & Answer not B's & Hop count $> 0$ \\
+\midrule
+CODI (start last) & 0 & 0 & 0 & 0 \\
+CODI (relay) & 0 & 0 & 0 & 0 \\
+Rule-gated CODI & 0 & 0 & 0 & 0 \\
+SIM-CODI & 0 & 0 & 0 & 0 \\
+SIM-Coconut & 0 & 0 & 0 & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Placebo pairs: number of pairs, out of 300 per model and version, on which the answer with A's latents is not B's, and on which the hop count is above 0. With the latents of an unrelated question, B's answer changes on all 300 pairs for every model.}
+\label{tab:placebo}
+\end{table}
+
+
+\end{document}
