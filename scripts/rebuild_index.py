@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Regenerate results/README.md and EXPERIMENTS.md from results/<run_id>/. Run after
-logging a run or resolving a merge; commit the output."""
+"""Regenerate results/INDEX.md and results/EXPERIMENTS.md from results/<run_id>/. Run after
+adding or editing a run record; commit the output."""
 from latentreasoning.runlog.index import rebuild
 
 if __name__ == "__main__":
     rebuild()
-    print("rewrote results/README.md and EXPERIMENTS.md")
+    print("rewrote results/INDEX.md and results/EXPERIMENTS.md")
