@@ -8,7 +8,9 @@ each file, and [`docs/evidence.md`](../docs/evidence.md) says which figure or nu
 
 Model keys: `gated` rule-gated CODI, `sim` SIM-CODI, `simsf` SIM-CODI (start first), `startlast` CODI (start last),
 `relay` CODI (relay), `stab` CODI (stabilized), `coconut_rc` plain Coconut on RuleChain, `gsm8k_<m>` released GSM8K
-checkpoints ([`docs/models.md`](../docs/models.md)).
+checkpoints ([`docs/models.md`](../docs/models.md)). The two validity-test folders, `placebo/` and `rule_swap/`, have no
+t-number and also use `simcoconut` (SIM-Coconut), `coconut` (plain Coconut), `startlast0` and `stab0` (the two CODI-0
+models) and `pause` (pause-token CODI).
 
 | Folder | Files | Contents | Written by | Run record |
 |---|---|---|---|---|
@@ -29,6 +31,8 @@ checkpoints ([`docs/models.md`](../docs/models.md)).
 | `t53/` | `gsm8k_codi.json`, `score.json` | Prefix substitution on released CODI: where an edit enters the loop | `prefix_sub.py`, `prefix_sub_score.py` | 20261124-152808 prefix-substitution |
 | `t54/` | `codi.json`, `sim.json`, `score.json` | The released models' own written CoT on GSM8K test, and hop slopes on distances read from it | `cot_route.py`, `cot_route_score.py` | 20261124-152808 model-cot-route |
 | `t55/` | `r1.json`, `score.json` | Hop count of the 40-epoch CODI | `hops.py` with `CODI_CKPT`, `epoch_hops_score.py` | 20261124-152808 epoch-sweep |
+| `placebo/` | `<model>[_multi]/summary.json`, `tables.md`, `pairs.json` | Placebo control (Section 5.1, Appendix E, Table 9) on `simcoconut`, `gated`, `sim`, `startlast`, `relay`: per pair the two questions, the edited constants, the answer after each refresh (`A`), `drift`, `placebo_hops` and the power check (`power_drift`); `_multi` = every untaken constant edited. The CODI runs also keep the logits of the 100 number tokens at each refresh (`logits`). The scripts call the paper's A and B "B" and "C" | `scripts/analysis/placebo_donor.py`, `placebo_donor_codi.py` | 20261202-163100 placebo-control |
+| `rule_swap/` | `<model>/summary.json`; `simcoconut/pairs.json`, `coconut/pairs.json`; `<CODI model>/preds.json`; `aggregate.json`, `aggregate.md` | Rule-type swap (Appendix B.1, Tables 5-6): `simcoconut/pairs.json` holds the 11,950 swap pairs every model answers (with SIM-Coconut's answers), `preds.json` each CODI model's answer per question, `summary.json` the change in accuracy per direction, `aggregate.*` the pooled and per-model tables | `rule_swap.py`, `rule_swap_inputs.py`, `rule_swap_codi.sh`, `rule_swap_score.py`, `rule_swap_aggregate.py` | 20261129-165234 rule-type-swap |
 | `steps_per_pass/` | `gsm8k_steps_per_pass.json` | GSM8K crossings by serial distance and within-item slopes, from the t31 and t36 files | `scripts/analysis/gsm8k_steps_per_pass.py` | none (offline re-analysis) |
 
 **Notes.**
@@ -39,3 +43,5 @@ checkpoints ([`docs/models.md`](../docs/models.md)).
   for the models the paper uses; bootstrap intervals move slightly because the scorer draws one random stream across all
   models.
 - Outputs of analyses the paper does not use are on the archive branch.
+- `placebo/` and `rule_swap/` are also copied unchanged, except that local folder prefixes were removed from the
+  checkpoint and data paths in the `model`, `data` and `test` fields of the Coconut-stack `summary.json` files.

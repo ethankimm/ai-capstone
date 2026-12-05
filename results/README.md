@@ -1,6 +1,6 @@
 # Run records
 
-One folder per training run or analysis that the paper uses: 39 records. Each holds:
+One folder per training run or analysis that the paper uses: 41 records. Each holds:
 
 - `manifest.json`: the numbers (`metrics`, with per-length accuracy under `metrics.extra.per_level_accuracy` for
   trained models and analysis results under `metrics.extra`), plus model, data, hyperparameters, seed, hardware, author
@@ -50,6 +50,8 @@ the run was logged; records logged by one batch share a prefix.
 | Rule-gated CODI decoder control | Section 5.4 | [gated decoder control](20261107-211610_codi_v2-l1to7w-startlast-gated-decoder-control/notes.md) |
 | Route split (t15, t21a, t22) | Figure 10, Appendix D | [five RuleChain models](20261108-073431_codi_v2-l1to7w-route-split-five-models/notes.md), [SIM-CODI start first](20261108-190213_codi_v2-l1to7w-sim-route-split/notes.md), [released GSM8K CODI](20261108-232438_codi_gsm8k-released-codi-route-split-all-sites/notes.md), [released GSM8K SIM-CODI](20261108-232437_codi_gsm8k-released-sim-route-split-all-sites/notes.md) |
 | CODI = CODI-0 audit, gradient share through the latents | Section 6 | [null audit](20261105-074801_codi_v2-l1to7w-codi-null-audit/notes.md) |
+| Rule-type swap (validity test) | Appendix B.1, Tables 5-6 | [rule-type swap](20261129-165234_codi_v2-rulechain-rule-type-swap/notes.md) (per-pair outputs in `artifacts/rule_swap/`) |
+| Placebo control (validity test) | Section 5.1, Appendix E, Table 9 | [placebo control](20261202-163100_codi_v2-rulechain-placebo-control/notes.md) (per-pair outputs in `artifacts/placebo/`) |
 
 Some analysis records also report side results that the paper does not use (for example the monitor tests in the t41
 record); their scripts are on the archive branch. Run records for everything else the team ran, including failed and

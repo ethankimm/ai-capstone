@@ -73,7 +73,11 @@ P = [p for p in pairs('gated', ('t41',)) if p['edit'] != 'start']
 ex = sum(p['hops'] == int(p['s']) - 1 for p in P)
 show('(L = 7)', 'same at L = 7 (rule 7 edits exact; the rest one crossing fewer)', '(not stated)', f'{ex:,} of {len(P):,}', None,
      'artifacts/t41/gated.json')
-print('           placebo pairs (Table tab:placebo): no saved outputs in this repository (docs/evidence.md)')
+PLK = [k + m for k in ('startlast', 'relay', 'gated', 'sim', 'simcoconut') for m in ('', '_multi')]   # placebo runs (Appendix E)
+PL = {k: load(ART / f'placebo/{k}/summary.json')['all'] for k in PLK}
+z, n = sum(PL[k]['n'] - PL[k]['nonzero_hops'] for k in PLK), sum(PL[k]['n'] for k in PLK)
+show('Sec 5.1', 'placebo pairs with hop count 0, five models x two versions', '2,999 of 3,000', f'{z:,} of {n:,}', (z, n) == (2999, 3000),
+     'artifacts/placebo/*/summary.json')
 
 print('\nSection 5.2: accuracy (test records, 500 items per L)')
 for m, L, v in (('codi0_sl', 2, .98), ('codi0_sl', 3, .23), ('codi0_sf', 3, .86), ('codi0_sf', 5, .56)):
@@ -235,11 +239,28 @@ for rec, name, pv in (('20261108-232438_codi_gsm8k-released-codi-route-split-all
     show('App. D', f'released GSM8K {name}: all latents swapped / largest input-only', f'{pv:.2f} / <= .04', f'{r["both_all"]:.2f} / {inp:.2f}',
          same(pv, r['both_all']) and inp <= .045, f'results/{rec[:15]}*')
 
+print('\nAppendix B.1: rule-type swap (Tables tab:rule-swap-pooled, tab:rule-swap-models)')
+AG = load(ART / 'rule_swap/aggregate.json')
+for d, pv in (('P->P', .3), ('P->T', -3.9), ('P->D', -5.0), ('T->P', .8), ('T->T', .1), ('T->D', -.5), ('D->P', 1.0), ('D->T', -1.7), ('D->D', -.8)):
+    v = AG['pooled'][d]['change_pts']
+    show('Tab 5', f'pooled change in accuracy, {d} (points)', f'{pv:+.1f}', f'{v:+.1f}', same(pv, v, 1), 'artifacts/rule_swap/aggregate.json')
+inf = [r for r in AG['models'] if r['status'] == 'informative']
+neg = sum(r['dirs'][d]['change_pts'] < 0 for r in inf for d in ('P->T', 'P->D'))
+show('App. B.1', 'pooled models; parity -> T or D lowers accuracy in each', '7; all seven', f'{len(inf)}; {neg} of {2 * len(inf)} cells < 0',
+     len(inf) == 7 and neg == 2 * len(inf), 'artifacts/rule_swap/aggregate.json')
+
+print('\nAppendix E: placebo control (Table tab:placebo; n = 300 per model and version)')
+for k in PLK:
+    a = PL[k]; pz = 1 if k == 'simcoconut_multi' else 0; pw = round(a['power_drift_rate'] * a['n'])
+    show('Tab 9', f'{k}: answer not B\'s / hop count > 0 / n', f'0 / {pz} / 300', f"{a['drift']} / {a['nonzero_hops']} / {a['n']}",
+         (a['drift'], a['nonzero_hops'], a['n']) == (0, pz, 300), f'artifacts/placebo/{k}/summary.json')
+    show('Tab 9', f'{k}: power check, answer moves with unrelated latents', '300 of 300', f'{pw} of {a["n"]}', pw == a['n'] == 300,
+         f'artifacts/placebo/{k}/summary.json')
+
 print('\nNot recomputed here')
 print('  Table tab:baselines and Appendix B (rule mix, answer distribution, filter rejections): scripts/shortcut_baselines.py,')
 print('      scripts/rulechain_stats.py (need the generated RuleChain data)')
 print('  Sec 6 gradient share through the latents (1-6%): results/20261105-074801_codi_v2-l1to7w-codi-null-audit/notes.md (scripts/analysis/b1_grad.py)')
-print('  Tables tab:placebo, tab:rule-swap-pooled, tab:rule-swap-models: no code or outputs in this repository yet (docs/evidence.md)')
 
 try:   # GSM8K block: the CoT accuracy by serial depth needs the GSM8K-Aug test set (Hugging Face zen-E/GSM8k-Aug)
     sys.argv = [sys.argv[0], '/dev/null']

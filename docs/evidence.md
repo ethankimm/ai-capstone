@@ -3,7 +3,7 @@
 This page lists each figure, table and quoted result in [the paper](../paper/paper.pdf), with what it rests on: the saved
 output file in [`artifacts/`](../artifacts/) or [`results/`](../results/), the script that produced it, the run record that
 logs the run, and the pre-registered prediction in [`preregistration.md`](preregistration.md). To check a number, run
-`uv run python scripts/figures/paper_numbers.py`, which recomputes the quoted numbers from these files (64 checks) and prints each one
+`uv run python scripts/figures/paper_numbers.py`, which recomputes the quoted numbers from these files (95 checks) and prints each one
 next to the paper's value.
 
 **How to read the tables.** `A/` stands for `artifacts/`. A run record is named by its id; its `notes.md` holds the exact
@@ -38,10 +38,10 @@ Figures 2, 7 and 9 also draw a CoT reference (record 20261013-052904) and the 40
 | 2 `tab:rules` | The three rule types | `latentreasoning/tasks/synthetic_v2.py` (`sample_rule`); counts of distinct rules recomputed in `paper_numbers.py` |
 | 3 `tab:filters` | Identity, attractor and order filters | `latentreasoning/tasks/synthetic_v2.py`; rejection rates from `scripts/rulechain_stats.py` |
 | 4 `tab:baselines` | Shortcut solvers score near chance | `scripts/shortcut_baselines.py` (reproduces every cell) |
-| 5 `tab:rule-swap-pooled`, 6 `tab:rule-swap-models` | Accuracy change when one rule is replaced by another type | **Not in this repository** (see below) |
+| 5 `tab:rule-swap-pooled`, 6 `tab:rule-swap-models` | Accuracy change when one rule is replaced by another type | `A/rule_swap/aggregate.json` (`pooled`: Table 5; `models`: Table 6), pooled from `A/rule_swap/<model>/summary.json` by `scripts/analysis/rule_swap_aggregate.py`; pairs and Coconut-stack answers from `rule_swap.py`, CODI answers from `rule_swap_inputs.py` and `rule_swap_codi.sh`; record [20261129-165234 rule-type swap](../results/20261129-165234_codi_v2-rulechain-rule-type-swap/notes.md) |
 | 7 `tab:models` | The models | [`models.md`](models.md) (run records, checkpoints, flags) |
 | 8 `tab:gsm8k-hops` | Mean crossings of the four released GSM8K checkpoints by labeled distance | `results/20261114-040437_codi_gsm8k-serial-depth-reanalysis/manifest.json` (`metrics.extra.strict.models.<m>.hops_by_serial_s`), from `scripts/analysis/gsm8k_depth.py` (t42) over the t31 and t36 hop counts |
-| 9 `tab:placebo` | Placebo pairs leave the answer unchanged | **Not in this repository** (see below) |
+| 9 `tab:placebo` | Placebo pairs leave the answer unchanged | `A/placebo/<model>[_multi]/summary.json` (`all.drift`, `all.nonzero_hops`, `all.power_drift_rate`), from `scripts/analysis/placebo_donor.py` (SIM-Coconut) and `placebo_donor_codi.py` (CODI models); record [20261202-163100 placebo control](../results/20261202-163100_codi_v2-rulechain-placebo-control/notes.md). **The saved outputs do not match the table for start-last CODI and the relay model** (open item 8) |
 
 ## Results quoted in the text
 
@@ -49,8 +49,9 @@ Figures 2, 7 and 9 also draw a CoT reference (record 20261013-052904) and the 40
 
 **Section 5.1, the hop count recovers a known number of crossings.** Rule-gated CODI's hop count equals the number of
 rules after the edit minus one on all 1,304 rule-edit pairs: `A/t26/gated.json` (t26, correct pairs, L2-6), record
-[hop-count-six-models](../results/20261112-060438_codi_v2-l1to7w-hop-count-six-models/notes.md). The placebo check is
-listed below.
+[hop-count-six-models](../results/20261112-060438_codi_v2-l1to7w-hop-count-six-models/notes.md). The placebo check ("0 on
+2,999 of 3,000 pairs across five models") is from `A/placebo/` (record [20261202-163100 placebo control](../results/20261202-163100_codi_v2-rulechain-placebo-control/notes.md)); the saved
+outputs give 2,794 of 2,813 (open item 8).
 
 **Section 5.2, accuracy.** All accuracies are from the test records listed in [`models.md`](models.md), 500 items per
 chain length, each evaluated once on the checkpoint selected on validation.
@@ -92,15 +93,6 @@ readability: `A/t26/sim_parallel_b.json` and `A/t26/lens_gsm8k_codi.json`.
 2.0.0, seed 5980); the data hashes are in `configs/synthetic/`. Shortcut baselines: `scripts/shortcut_baselines.py`. Rule
 mix, answer distribution and filter rejection rates: `scripts/rulechain_stats.py`.
 
-## Results without saved outputs in this repository
-
-These parts of the paper were produced by a team member, but their code and outputs are not yet in the repository:
-
-- **Placebo control** (Appendix E, Table 9: "the hop count is 0 on 299 or 300 of 300").
-- **Rule-type difficulty** (Appendix B.1, Tables 5 and 6: replacing one rule with a rule of another type).
-
-When they are added, they belong in `scripts/analysis/`, `artifacts/` and `results/` like the other analyses.
-
 ## Open items: paper text that the saved outputs do not support exactly
 
 Checked on 2026-12-05 against the Milestone 5 draft (`paper/paper.tex`). Each item gives the paper's wording and what
@@ -126,3 +118,13 @@ the data say.
    (small n).
 7. **Figures 2, 7 and 9** draw a CoT reference line and the 40-epoch CODI and CODI-0 models, which the text does not
    mention.
+8. **Placebo control (Section 5.1, Appendix E, Table 9).** The paper says the hop count is 0 on "2,999 of 3,000 pairs
+   across five models", that the answer with A's latents is B's on all 300 pairs of every model, and that B's answer
+   changes on all 300 pairs of every model when it gets an unrelated question's latents. The saved outputs
+   (`A/placebo/`, record 20261202-163100) match the drift and hop-count columns for SIM-Coconut, rule-gated CODI and
+   SIM-CODI, but not for plain CODI. Start-last CODI has 213 and 200 qualified pairs (it is weak at L = 4-6), its answer
+   moves on 3 and 5 pairs, and its hop count is above 0 on 4 and 8. The relay model's answer moves on 1 and 1 pairs,
+   with hop counts above 0 on 2 and 4. The power check is .955-.983 for every CODI model, rule-gated CODI and SIM-CODI
+   included (1.00 for SIM-Coconut). Over the ten runs the hop count is 0 on 2,794 of 2,813 pairs, and the answer moves
+   on 10 of them. Start-last CODI with every untaken constant edited also misses the pass rule set before the CODI runs
+   (upper 95% bound on drift .0572, rule: below .05; `preregistration.md`, "Validity tests").
