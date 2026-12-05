@@ -58,6 +58,8 @@ the patched CODI checkout's environment (torch 2.7, transformers 4.52); the rest
 | `gsm8k_depth.py`, `gsm8k_depth_within.py` | t42 | Serial depth of each GSM8K item from its gold solution; crossings and accuracy by depth (offline) |
 | `gsm8k_steps_per_pass.py` | | Crossings by serial distance on GSM8K (Figure 4; offline) |
 | `gsm8k_anyuse_distance.py` | t54 | Within-item slopes from any step that uses the edited number (offline) |
+| `placebo_donor.py`, `placebo_donor_codi.py` | | Placebo control for the hop count (Section 5.1, Appendix E): SIM-Coconut (Coconut-stack environment) and the CODI models |
+| `rule_swap.py`, `rule_swap_inputs.py`, `rule_swap_codi.sh`, `rule_swap_codi_predict.py`, `rule_swap_score.py`, `rule_swap_aggregate.py` | | Rule-type swap (Appendix B.1): build the pairs and answer them with the Coconut stack (Coconut-stack environment), answer them with each CODI model, score, and pool (`rule_swap_inputs.py` and `rule_swap_aggregate.py` are offline; `uv run`) |
 | `cot_route.py`, `cot_route_score.py` | t54 | Edit distances read from the model's own written CoT |
 | `prefix_sub.py`, `prefix_sub_score.py` | t53 | Installs B's latents up to a refresh to find where the edit enters the loop |
 | `epoch_hops_score.py` | t55 | Scores the hop count of the 40-epoch CODI (offline) |
