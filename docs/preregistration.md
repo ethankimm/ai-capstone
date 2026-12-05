@@ -4,7 +4,8 @@
 > ([`evidence.md`](evidence.md) says where). Scripts named here by their original paths (`scripts/necessity/`,
 > `scripts/codi_null_audit/`) are now in `scripts/analysis/` ([`reproduce.md`](reproduce.md#old-paths)); the scripts and
 > outputs of the other analyses are on the `archive/full-research-log` branch. `HANDOFF_*` files mentioned in entries were
-> working notes and are not part of the repository.
+> working notes and are not part of the repository. The last section, "Validity tests", was added on 2026-12-05: it
+> copies the placebo control's plans, which were written before its runs but not committed to this log at the time.
 
 # Predictions written 2026-11-07 16:00 PST before any t1/t2/t3 output exists (HANDOFF_2026-11-07)
 
@@ -1282,3 +1283,37 @@ Final-epoch (4) test k = 1-8: 1.00 / 1.00 / .007 / .013 / .007 / .013 / .007 / .
 Summary of t58 (all scored): sn fails (reach 3.87, memorisation), brew and brewcot unusable (k = 1 at chance / .40), sn24 passes
 (reach 2.49; pause 2.50; second seed 2.5), sn24cot solves every k (>= .997). The cliff is always between k = 2 (all test pairs seen in
 training) and k = 3 (held out), so sn24's single-pass reach is ~2 as an upper bound on composition.
+
+# Validity tests (added 2026-12-05; no t-number)
+
+Two validity tests were run after the main results, from scripts outside the repository, and added on 2026-12-05:
+the rule-type swap (record 20261129-165234, Appendix B.1) and the placebo control (record 20261202-163100, Section 5.1 and
+Appendix E). The rule-type swap had no written plan before it ran. The placebo control had the plans below, kept in the
+team's working notes and not committed to this log at the time; the times are those notes' file times (EST). Unlike the
+entries above, these were not committed before the runs.
+
+## Placebo control: plan for SIM-Coconut, 2026-11-28 14:41 EST, before the SIM-Coconut run (15:01)
+Question: can a latent swap change the answer when the swapped latents carry no different information? Item B (test,
+`depth2_k8`, L2-L6, 60 per level, seed 0) gets a twin C that differs in one constant on a branch B's walk never takes, so
+both have the same value at every step and the same answer. Check 0 (no model): C's walk and answer equal B's, C passes
+`synthetic_v2.chain_accepted`, and C has B's token length. Check 1: feeding a question its own latents reproduces its run
+on every item. Check 2 on pairs the model answers right: drift = the answer at M_0 (C's question, B's latents) is not C's;
+placebo hops = the hop count, expected 0; M_6 must reproduce C's run. Reading:
+- Drift's upper 95% bound below 5%: the swap itself creates no measurable false crossings on this model.
+- Higher drift: report the rate as the false-positive floor of the hop count and check whether it clusters by s or rule type.
+
+## Placebo control on the other models, 2026-11-28 19:20 EST (after the SIM-Coconut run, before any CODI run); scope fixed 2026-12-02 10:20 EST
+- Add the multi-edit version (every untaken constant changed at once) and a power check: C's question with the latents of
+  an unrelated same-level item with a different answer should change the answer.
+- Pass: the upper 95% bound on drift is below 5% (also run an equivalence test against a 5% margin), and the power check is
+  near 1.0; on a model with low power, a drift of 0 is uninformative.
+- Models (2026-12-02): CODI (start last), rule-gated CODI, SIM-CODI (start last), CODI (relay), on each model's valid split,
+  60 qualified pairs per level. Start-last CODI may not reach 60 at L5-L6: report the n reached and do not lower the bar.
+
+## Scoring the placebo control, 2026-12-05 (record 20261202-163100; `artifacts/placebo/`)
+- SIM-Coconut: drift 0/300 and 0/300 (bound .0126), hops > 0 on 0 and 1, power 1.00 and 1.00: held.
+- Rule-gated CODI and SIM-CODI: drift 0/300 in both versions (bound .0126), hops > 0 on 0, power .9733-.9833: held.
+- CODI (relay): drift 1/300 and 1/300 (bound .0186), hops > 0 on 2 and 4, power .9767 and .96: held.
+- CODI (start last): one constant 3/213 (bound .0406), held; every untaken constant 5/200 (bound .0572): missed. Hops > 0
+  on 4 and 8; power .9718 and .955; 213 and 200 qualified pairs (L5 and L6: 18 and 18; 16 and 12).
+- The equivalence test was not run separately; the Wilson upper bounds above are the test.
