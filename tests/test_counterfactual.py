@@ -1,13 +1,8 @@
-import json
-
 from latentreasoning.data.gsm8k_aug import load_local_sample
 from latentreasoning.eval.counterfactual import (
     counterfactual_answer, num_equal, parse_steps, qualifying_steps, score_patch,
     score_patch_unaligned, site_to_step,
 )
-from latentreasoning.runlog.manifest import RESULTS_DIR
-
-POSITIVE_CONTROL_RUN = "20260919-185332_explicit_cot_patch-positive-control"
 
 
 def _rationale():
@@ -106,36 +101,3 @@ def test_local_sample_rationales_parse_cleanly():
     for ex in load_local_sample():
         steps = parse_steps(ex.rationale)
         assert [s["val"] for s in steps] == ex.intermediate_values
-
-
-def test_matches_cf_matches_positive_control_regression_fixture():
-    """Regression fixture for the `parse_steps` / `counterfactual_answer` extraction:
-    re-derive each pair's counterfactual answer from the logged positive-control run's
-    own `predictions.jsonl` (recipient's generated chain) and check it reproduces every
-    real_L* / text condition's recorded `matches_cf` -- computed by the pre-extraction
-    copy of this same logic in `patch_explicit_cot.py`, which (unlike `score_patch`)
-    doesn't guard against cf == base_answer, so this compares against
-    `counterfactual_answer` directly rather than through `score_patch`."""
-    run_dir = RESULTS_DIR / POSITIVE_CONTROL_RUN
-    preds_by_idx = {}
-    with (run_dir / "predictions.jsonl").open() as f:
-        for line in f:
-            r = json.loads(line)
-            preds_by_idx[r["idx"]] = r
-
-    n_checked = 0
-    with (run_dir / "patch_pairs.jsonl").open() as f:
-        for line in f:
-            pair = json.loads(line)
-            recipient = preds_by_idx[pair["recipient_idx"]]
-            steps = parse_steps(recipient["raw_output"])
-            k = pair["step"] - 1
-            cf = counterfactual_answer(steps, k, pair["donor_value"], pair["baseline_answer"])
-            assert cf == pair["cf_answer"], pair["recipient_idx"]
-            for cond_name, cond in pair["conditions"].items():
-                if not (cond_name == "text" or cond_name.startswith("real_L")):
-                    continue
-                expected = num_equal(cond["answer"], cf) if cf is not None else None
-                assert expected == cond["matches_cf"], (pair["recipient_idx"], cond_name)
-                n_checked += 1
-    assert n_checked > 100

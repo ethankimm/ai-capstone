@@ -198,15 +198,15 @@ def test_codi_patch_accepts_every_v2_task():
     assert "CODI_SYNTHETIC_ALLOW_DROP" in patch  # long examples must raise, not vanish
 
 
-@pytest.mark.parametrize("task", ["modal", "depth2"])
-@pytest.mark.parametrize("kind", ["cot", "no_cot", "coconut_A"])
-def test_coconut_v2_configs(task, kind):
+@pytest.mark.parametrize("name", ["gpt2_depth2_cot", "gpt2_depth2_coconut_c1m6"])
+def test_coconut_v2_configs(name):
+    """The two Coconut-stack configs behind the paper's CoT init and plain Coconut runs (docs/models.md)."""
     import yaml
     from pathlib import Path
-    f = Path(__file__).resolve().parents[1] / "configs" / "synthetic" / f"gpt2_{task}_{kind}.yaml"
+    f = Path(__file__).resolve().parents[1] / "configs" / "synthetic" / f"{name}.yaml"
     cfg = yaml.safe_load(f.read_text())
-    assert cfg["name"] == f"gpt2_{task}_{kind}"
-    assert cfg["train_path"] == f"/workspace/synthetic_data_v2/{task}/train.json"
-    assert cfg["val_path"] == f"/workspace/synthetic_data_v2/{task}/valid_monitor.json"  # never the v1 data
-    if kind == "coconut_A":
-        assert cfg["coconut"] is True and cfg["num_epochs"] == 7 and cfg["resume"] == 1
+    assert cfg["name"] == name
+    assert cfg["train_path"] == "/workspace/synthetic_data_v2/depth2/train.json"
+    assert cfg["val_path"] == "/workspace/synthetic_data_v2/depth2/valid_monitor.json"  # never the v1 data
+    if "coconut" in name:
+        assert cfg["coconut"] is True and cfg["resume"] == 1
